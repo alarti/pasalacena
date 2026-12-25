@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as CANNON from 'cannon-es';
-import type { CrazyEventId, GamePhase, PhysicsTrigger, ScenarioId } from './types';
+import type { ControlMode, CrazyEventId, GamePhase, LightsState, PhysicsTrigger, ScenarioId } from './types';
 import { createTableTextures, type TableTextureSet } from './textures';
 import {
   buildCandelabraMesh,
@@ -52,6 +52,9 @@ const _quatA = new THREE.Quaternion();
 const _mat4 = new THREE.Matrix4();
 const _scaleVec = new THREE.Vector3();
 const _color = new THREE.Color();
+const _vec3Proj = new THREE.Vector3();
+const _raycaster = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -102,6 +105,12 @@ export class SobremesaScene {
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
+  private readonly platterMesh: THREE.Object3D;
+  private readonly turronBoardMesh: THREE.Object3D;
+  private readonly objectBeaconGroup: THREE.Group;
+  private readonly objectBeaconRing: THREE.Mesh;
+  private readonly objectBeaconDiamond: THREE.Mesh;
+  private readonly targetSpotLight: THREE.PointLight;
 
   // Zero-GC pooled particle system
   private readonly particleCapacity = 160;
@@ -120,6 +129,7 @@ export class SobremesaScene {
   private trauma = 0;
   private hitstopTimer = 0;
   private tipsyTimer = 0;
+  private persistentDrunkLevel = 0;
   private grandmaPourTimer = 0;
 
   // Active scenario physics choreography
@@ -143,9 +153,13 @@ export class SobremesaScene {
   private roadSteerTarget = 0;
   private breathProgress = 0;
   private activeCrazyEvent: CrazyEventId | null = null;
+  private lightsState: LightsState = 'normal';
+  private controlMode: ControlMode = 'dock';
   private blackoutActive = false;
   private partyBurstTimer = 0;
   private crazyHopTimer = 0;
+  private baseFov = 42;
+  private projectedTarget = { x: 0, y: 0, visible: false };
 
   private frameId = 0;
   private disposed = false;
@@ -290,6 +304,7 @@ export class SobremesaScene {
     const platter = buildPorcelainPlatterMesh();
     platter.position.set(0.06, 0.012, 0.14);
     this.scene.add(platter);
+    this.platterMesh = platter;
     const platShadow = createContactShadow(this.textures.contactShadow, 0.44);
     platShadow.position.set(0.06, 0.014, 0.14);
     this.scene.add(platShadow);
@@ -306,6 +321,35 @@ export class SobremesaScene {
     board.position.set(-0.84, 0.014, 0.46);
     board.receiveShadow = true;
     this.scene.add(board);
+    this.turronBoardMesh = board;
+
+    // 3D Diegetic Interactive Object Highlight Beacon (illuminates the clickable 3D prop in 'object' mode!)
+    this.objectBeaconGroup = new THREE.Group();
+    this.objectBeaconGroup.visible = false;
+    this.objectBeaconRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.022, 10, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.88,
+      }),
+    );
+    this.objectBeaconRing.rotation.x = Math.PI / 2;
+    this.objectBeaconGroup.add(this.objectBeaconRing);
+
+    this.objectBeaconDiamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.065, 0),
+      new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+      }),
+    );
+    this.objectBeaconDiamond.position.set(0, 0.42, 0);
+    this.objectBeaconGroup.add(this.objectBeaconDiamond);
+
+    this.targetSpotLight = new THREE.PointLight(0xfde047, 0, 2.4, 1.5);
+    this.targetSpotLight.position.set(0, 0.45, 0.25);
+    this.objectBeaconGroup.add(this.targetSpotLight);
+    this.scene.add(this.objectBeaconGroup);
 
     // Seated Family Guests across the table
     this.guests = {
@@ -602,6 +646,94 @@ export class SobremesaScene {
     this.gamePhase = phase;
   }
 
+  public setChaosState(drunkLevel: number, lightsState: LightsState, controlMode?: ControlMode): void {
+    this.persistentDrunkLevel = Math.max(0, Math.min(1, drunkLevel));
+    this.lightsState = lightsState;
+    if (controlMode) {
+      this.controlMode = controlMode;
+    }
+    if (lightsState === 'blackout') {
+      this.blackoutActive = true;
+    } else if (this.activeScenario !== 'plomos') {
+      this.blackoutActive = false;
+    }
+  }
+
+  public getProjectedTargetScreenPos(): { x: number; y: number; visible: boolean } {
+    return this.projectedTarget;
+  }
+
+  private getTargetObject3D(scenarioId: ScenarioId): {
+    object: THREE.Object3D;
+    yOffset: number;
+    ringRadius: number;
+  } {
+    switch (scenarioId) {
+      case 'politica':
+      case 'ia':
+      case 'cripto_primo':
+        return { object: this.riojaProp.mesh, yOffset: 0.32, ringRadius: 0.24 };
+      case 'polvoron':
+      case 'gambas':
+      case 'perro_jamon':
+      case 'loteria':
+      case 'platos':
+        return { object: this.platterMesh, yOffset: 0.14, ringRadius: 0.36 };
+      case 'vino':
+      case 'pacharan':
+      case 'discurso':
+        return { object: this.playerGlassProp.mesh, yOffset: 0.24, ringRadius: 0.22 };
+      case 'cava':
+        return { object: this.cavaProp.mesh, yOffset: 0.36, ringRadius: 0.25 };
+      case 'turron':
+        return { object: this.turronBoardMesh, yOffset: 0.12, ringRadius: 0.34 };
+      case 'villancico':
+      case 'bingo':
+      case 'karaoke_micro':
+      case 'cunado_guitarra':
+      case 'whatsapp':
+      case 'policia':
+        return { object: this.tambourineProp.mesh, yOffset: 0.14, ringRadius: 0.28 };
+      case 'plomos':
+        return { object: this.candelabra.group, yOffset: 0.44, ringRadius: 0.28 };
+      case 'suegra_receta':
+      case 'amigo_invisible':
+      case 'sobras_taper':
+        return { object: this.guests.abuela.headGroup, yOffset: 0.05, ringRadius: 0.36 };
+      case 'cuentachistes':
+      case 'suegro_siesta':
+        return { object: this.guests.tio.headGroup, yOffset: 0.05, ringRadius: 0.36 };
+      case 'novia_sobrino':
+        return { object: this.surpriseVisit.wifeGroup, yOffset: 0.58, ringRadius: 0.38 };
+      case 'vuelta_casa':
+        return { object: this.roadTrip.tupperGroup, yOffset: 0.12, ringRadius: 0.26 };
+      case 'guardia_civil':
+        return { object: this.roadTrip.steeringWheel, yOffset: 0.04, ringRadius: 0.32 };
+      case 'alcoholemia':
+        return { object: this.roadTrip.breathalyzerGroup, yOffset: 0.06, ringRadius: 0.22 };
+    }
+  }
+
+  public hitTestTargetObject(clientX: number, clientY: number): boolean {
+    if (this.gamePhase !== 'playing' || !this.activeScenario || this.controlMode !== 'object') {
+      return false;
+    }
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    _raycaster.setFromCamera(_ndc, this.camera);
+
+    const target = this.getTargetObject3D(this.activeScenario);
+    const hits = _raycaster.intersectObjects([target.object, this.objectBeaconGroup], true);
+    if (hits.length > 0) {
+      target.object.getWorldPosition(_vec3Proj);
+      this.spawnBurst(_vec3Proj.clone().add(new THREE.Vector3(0, target.yOffset, 0)), 10, 0xfef08a, 1.8, 3.2);
+      return true;
+    }
+    return false;
+  }
+
   public handleTrigger(trigger: PhysicsTrigger): void {
     switch (trigger.type) {
       case 'game-reset':
@@ -612,7 +744,37 @@ export class SobremesaScene {
 
       case 'round-start':
         this.activeCrazyEvent = trigger.crazyEvent ?? null;
+        this.lightsState = trigger.lightsState ?? 'normal';
+        this.controlMode = trigger.controlMode ?? 'dock';
         this.setupScenarioPhysics(trigger.scenarioId, trigger.speedMultiplier);
+        if (this.lightsState === 'blackout') {
+          this.blackoutActive = true;
+        }
+        break;
+
+      case 'lights-change':
+        this.lightsState = trigger.state;
+        this.blackoutActive = trigger.state === 'blackout';
+        if (trigger.state === 'blackout') {
+          this.spawnBurst(new THREE.Vector3(0, 1.15, -0.6), 16, 0xfef08a, 2.5, 5.2);
+          this.trauma = Math.min(1, this.trauma + 0.22);
+        }
+        break;
+
+      case 'million-victory':
+        this.lightsState = 'normal';
+        this.blackoutActive = false;
+        this.persistentDrunkLevel = 0;
+        this.tipsyTimer = 0;
+        this.partyBurstTimer = 999;
+        this.roadTrip.root.visible = false;
+        this.policeBlueLight.intensity = 0;
+        this.roadAmbientLight.intensity = 0;
+        (this.scene.background as THREE.Color).setHex(0x1c0d10);
+        (this.scene.fog as THREE.FogExp2).color.setHex(0x1c0d10);
+        this.spawnBurst(new THREE.Vector3(-0.9, 1.1, 0), 30, 0xfacc15, 3.4, 2.8);
+        this.spawnBurst(new THREE.Vector3(0.9, 1.1, 0), 30, 0xfef08a, 3.4, 2.8);
+        this.spawnBurst(new THREE.Vector3(0, 1.2, -0.3), 24, 0xf472b6, 3.2, 2.8);
         break;
 
       case 'tap-progress':
@@ -657,6 +819,7 @@ export class SobremesaScene {
 
       case 'grandma-wine':
         this.tipsyTimer = trigger.duration;
+        this.persistentDrunkLevel = Math.max(this.persistentDrunkLevel, trigger.drunkLevel);
         this.grandmaPourTimer = 1.15;
         this.playerFillLevel = 0.98;
         this.playerGlassRig.setFill(this.playerFillLevel);
@@ -715,6 +878,8 @@ export class SobremesaScene {
     this.corkDeflected = false;
     this.polvoronConsumedCount = 0;
     this.tipsyTimer = 0;
+    this.persistentDrunkLevel = 0;
+    this.lightsState = 'normal';
     this.grandmaPourTimer = 0;
     this.wifeLungeProgress = 0.25;
     this.surpriseVisitOutcome = 'idle';
@@ -1154,6 +1319,7 @@ export class SobremesaScene {
       }
 
       this.updateCamera(animDt);
+      this.updateObjectTargetBeacon();
       this.renderer.render(this.scene, this.camera);
 
       if (this.isSoftwareGl) {
@@ -1581,16 +1747,55 @@ export class SobremesaScene {
   private updateGuestsAndCandles(dt: number): void {
     const t = this.totalTime;
 
-    // Real 3D dining room blackout lighting during 'plomos' (candles glow dramatically!)
-    const targetKey = this.blackoutActive ? 0.16 : 1.9;
-    const targetHemi = this.blackoutActive ? 0.12 : 0.65;
-    const targetRim = this.blackoutActive ? 0.15 : 0.85;
-    this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, targetKey, 9, dt);
-    this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, targetHemi, 9, dt);
-    this.rimLight.intensity = THREE.MathUtils.damp(this.rimLight.intensity, targetRim, 9, dt);
+    // Dynamic 3D room lighting: blackout, flickering bulbs, disco mode, or cozy Christmas glow!
+    let targetKey = 1.9;
+    let targetHemi = 0.65;
+    let targetRim = 0.85;
+    let candleBase = 3.0;
+
+    if (this.gamePhase === 'victory') {
+      targetKey = 2.2;
+      targetHemi = 0.72;
+      targetRim = 1.15;
+      candleBase = 3.6;
+      this.keyLight.color.setHex(0xffdfa0);
+      this.rimLight.color.setHex(0xf6c959);
+    } else if (this.blackoutActive || this.lightsState === 'blackout') {
+      targetKey = 0.1;
+      targetHemi = 0.08;
+      targetRim = 0.1;
+      candleBase = 4.6;
+      this.keyLight.color.setHex(0xffdca8);
+      this.rimLight.color.setHex(0xf6b779);
+    } else if (this.lightsState === 'flicker') {
+      const stutter = Math.sin(t * 29) * Math.cos(t * 17.3);
+      const isDarkDip = stutter > 0.25;
+      targetKey = isDarkDip ? 0.18 : 1.85;
+      targetHemi = isDarkDip ? 0.14 : 0.62;
+      targetRim = isDarkDip ? 0.2 : 0.82;
+      candleBase = isDarkDip ? 4.2 : 3.0;
+      this.keyLight.color.setHex(0xffdca8);
+      this.rimLight.color.setHex(0xf6b779);
+    } else if (this.lightsState === 'disco') {
+      const hueKey = (t * 0.42) % 1;
+      const hueRim = (t * 0.42 + 0.5) % 1;
+      this.keyLight.color.setHSL(hueKey, 0.78, 0.65);
+      this.rimLight.color.setHSL(hueRim, 0.85, 0.62);
+      targetKey = 1.55 + Math.sin(t * 12) * 0.55;
+      targetHemi = 0.45;
+      targetRim = 1.5;
+      candleBase = 3.2;
+    } else {
+      this.keyLight.color.setHex(0xffdca8);
+      this.rimLight.color.setHex(0xf6b779);
+    }
+
+    const lightDamp = this.lightsState === 'flicker' ? 24 : 9;
+    this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, targetKey, lightDamp, dt);
+    this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, targetHemi, lightDamp, dt);
+    this.rimLight.intensity = THREE.MathUtils.damp(this.rimLight.intensity, targetRim, lightDamp, dt);
 
     // Flickering warm candelabra flames (brighter cozy candlelight during blackout!)
-    const candleBase = this.blackoutActive ? 4.4 : 3.0;
     this.candleLight.intensity = candleBase + Math.sin(t * 11) * 0.28 + Math.cos(t * 17.3) * 0.2;
     this.candelabra.flames.forEach((flame, idx) => {
       const s = 0.92 + Math.sin(t * 14 + idx * 2.1) * 0.12;
@@ -1694,14 +1899,16 @@ export class SobremesaScene {
         this.activeScenario === 'guardia_civil' ||
         this.activeScenario === 'alcoholemia');
 
-    if (this.gamePhase === 'title') {
-      // Gentle cinematic candlelight showcase sway over the Christmas table
+    if (this.gamePhase === 'title' || this.gamePhase === 'victory') {
+      // Gentle cinematic candlelight showcase / movie-credits sweeping dolly over the Christmas table
+      const orbitAmp = this.gamePhase === 'victory' ? 1.15 : 0.55;
+      const orbitSpeed = this.gamePhase === 'victory' ? 0.24 : 0.35;
       this.camTargetPos.set(
-        Math.sin(t * 0.35) * 0.55 + this.pointerTiltX * 0.22,
-        2.32 + Math.cos(t * 0.28) * 0.08 - this.pointerTiltY * 0.1,
-        3.22 + Math.cos(t * 0.35) * 0.14,
+        Math.sin(t * orbitSpeed) * orbitAmp + this.pointerTiltX * 0.22,
+        (this.gamePhase === 'victory' ? 2.15 : 2.32) + Math.cos(t * 0.28) * 0.1 - this.pointerTiltY * 0.1,
+        (this.gamePhase === 'victory' ? 3.55 : 3.22) + Math.cos(t * orbitSpeed) * 0.24,
       );
-      this.camTargetLook.set(0, 0.38, -0.35);
+      this.camTargetLook.set(0, 0.42, -0.35);
     } else if (isRoadScene) {
       // Driver-seat POV looking out windshield onto foggy night highway & Guardia Civil checkpoint!
       const roadBump =
@@ -1782,7 +1989,7 @@ export class SobremesaScene {
       this.camTargetLook.set(this.camBaseTarget.x + lx * 0.65, ly, lz);
     }
 
-    const dampK = this.gamePhase === 'title' ? 3.2 : 5.5;
+    const dampK = this.gamePhase === 'title' || this.gamePhase === 'victory' ? 2.6 : 5.5;
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTargetPos.x, dampK, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.camTargetPos.y, dampK, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, this.camTargetPos.z, dampK, dt);
@@ -1791,12 +1998,24 @@ export class SobremesaScene {
     this.camCurrentLook.y = THREE.MathUtils.damp(this.camCurrentLook.y, this.camTargetLook.y, dampK, dt);
     this.camCurrentLook.z = THREE.MathUtils.damp(this.camCurrentLook.z, this.camTargetLook.z, dampK, dt);
 
-    // Decaying trauma^2 camera shake + subtle dizzy sway when tipsy from Grandma's wine
-    const tipsyFactor = this.tipsyTimer > 0 ? Math.min(1, this.tipsyTimer / 1.5) : 0;
-    const swayX = tipsyFactor * Math.sin(t * 2.9) * 0.22;
-    const swayY = tipsyFactor * Math.cos(t * 2.1) * 0.1;
+    // Persistent escalating drunk camera sway, roll, and woozy FOV breathing!
+    const pulseTipsy = this.tipsyTimer > 0 ? Math.min(1, this.tipsyTimer / 1.5) : 0;
+    const drunkIntensity =
+      this.gamePhase === 'playing'
+        ? Math.max(this.persistentDrunkLevel, pulseTipsy * 0.7)
+        : 0;
+    const swayFreq = 1.85 + drunkIntensity * 1.45;
+    const swayX = drunkIntensity * Math.sin(t * swayFreq) * (0.16 + drunkIntensity * 0.24);
+    const swayY = drunkIntensity * Math.cos(t * (swayFreq * 0.78)) * (0.08 + drunkIntensity * 0.14);
 
-    if (this.trauma > 0 || tipsyFactor > 0) {
+    // Woozy FOV breathing when heavily drunk
+    const targetFov = this.baseFov + (drunkIntensity > 0.25 ? Math.sin(t * 1.9) * 3.8 * drunkIntensity : 0);
+    if (Math.abs(this.camera.fov - targetFov) > 0.08) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (this.trauma > 0 || drunkIntensity > 0.02) {
       if (this.trauma > 0) {
         this.trauma = Math.max(0, this.trauma - dt * 2.1);
       }
@@ -1808,12 +2027,60 @@ export class SobremesaScene {
       );
       _vec3B.copy(this.camCurrentLook).add(_vec3A);
       this.camera.lookAt(_vec3B);
-      if (tipsyFactor > 0) {
-        this.camera.rotateZ(Math.sin(t * 2.4) * 0.065 * tipsyFactor);
+      if (drunkIntensity > 0.02) {
+        this.camera.rotateZ(Math.sin(t * (1.7 + drunkIntensity * 1.1)) * (0.045 + drunkIntensity * 0.085));
       }
     } else {
       this.camera.lookAt(this.camCurrentLook);
     }
+  }
+
+  private updateObjectTargetBeacon(): void {
+    const showObjectMode =
+      this.gamePhase === 'playing' &&
+      this.controlMode === 'object' &&
+      this.activeScenario !== null;
+
+    if (!showObjectMode || !this.activeScenario) {
+      this.objectBeaconGroup.visible = false;
+      this.targetSpotLight.intensity = 0;
+      this.projectedTarget.visible = false;
+      return;
+    }
+
+    const target = this.getTargetObject3D(this.activeScenario);
+    target.object.updateWorldMatrix(true, false);
+    target.object.getWorldPosition(_vec3Proj);
+
+    // Position the pulsing 3D golden beacon ring & diamond right around the target prop
+    this.objectBeaconGroup.visible = true;
+    this.objectBeaconGroup.position.set(_vec3Proj.x, _vec3Proj.y + 0.03, _vec3Proj.z);
+    const pulse = 1 + Math.sin(this.totalTime * 6.5) * 0.1;
+    const ringScale = (target.ringRadius / 0.32) * pulse;
+    this.objectBeaconRing.scale.set(ringScale, ringScale, 1);
+    this.objectBeaconRing.rotation.z = this.totalTime * 1.8;
+    this.objectBeaconDiamond.position.y = target.yOffset + 0.24 + Math.sin(this.totalTime * 7.5) * 0.05;
+    this.objectBeaconDiamond.rotation.y = this.totalTime * 3.2;
+    this.targetSpotLight.intensity = this.blackoutActive ? 3.4 : 1.7;
+
+    // Project target center to viewport CSS pixels (zero GC!)
+    _vec3Proj.y += target.yOffset;
+    this.camera.updateMatrixWorld();
+    _vec3Proj.project(this.camera);
+
+    const w = Math.max(this.container.clientWidth, 320);
+    const h = Math.max(this.container.clientHeight, 240);
+    const rawX = (_vec3Proj.x * 0.5 + 0.5) * w;
+    const rawY = (-_vec3Proj.y * 0.5 + 0.5) * h;
+
+    // Keep diegetic object button safely inside playable screen area (never colliding with top HUD or bottom Mejoras)
+    const padX = w < 540 ? 94 : 132;
+    const minY = w < 540 ? Math.max(225, h * 0.34) : Math.max(205, h * 0.29);
+    const maxY = h - (w < 540 ? 118 : 112);
+
+    this.projectedTarget.x = Math.max(padX, Math.min(w - padX, rawX));
+    this.projectedTarget.y = Math.max(minY, Math.min(maxY, rawY));
+    this.projectedTarget.visible = _vec3Proj.z < 1;
   }
 
   private handleResize(): void {
@@ -1821,7 +2088,8 @@ export class SobremesaScene {
     const height = Math.max(this.container.clientHeight, 240);
     this.camera.aspect = width / height;
     // Slightly widen FOV on narrow portrait mobile so the whole table stays framed!
-    this.camera.fov = width < 540 ? 56 : 42;
+    this.baseFov = width < 540 ? 56 : 42;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
   }

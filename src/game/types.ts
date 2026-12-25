@@ -1,8 +1,21 @@
-export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
+export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover' | 'victory';
 
 export type RoundPhase = 'intro' | 'active' | 'resolved';
 
 export type MechanicType = 'swipe-left' | 'swipe-right' | 'tap-rapid' | 'hold';
+
+export type LightsState = 'normal' | 'flicker' | 'blackout' | 'disco';
+
+export type ControlMode = 'dock' | 'object';
+
+export type ButtonAnchor =
+  | 'bottom-center'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'mid-left'
+  | 'mid-right'
+  | 'upper-left'
+  | 'upper-right';
 
 export type ScenarioId =
   | 'politica'
@@ -64,7 +77,7 @@ export interface ScenarioDefinition {
   keyHint: string;
   mechanic: MechanicType;
   baseDuration: number; // seconds at 1.0x speed
-  minLevel?: number; // unlocks at difficulty level (1..5)
+  minLevel?: number; // unlocks at difficulty level (1..8)
   requiredTaps?: number; // for tap-rapid
   holdTargetRatio?: number; // fraction of round to keep holding
   winQuips: string[];
@@ -82,19 +95,21 @@ export type PlayerInputEvent =
 export type OutcomeKind = 'none' | 'win' | 'fail';
 
 export type PhysicsTrigger =
-  | { type: 'round-start'; scenarioId: ScenarioId; speedMultiplier: number; crazyEvent?: CrazyEventId | null }
+  | { type: 'round-start'; scenarioId: ScenarioId; speedMultiplier: number; crazyEvent?: CrazyEventId | null; lightsState?: LightsState; controlMode?: ControlMode }
   | { type: 'tap-progress'; scenarioId: ScenarioId; progress: number }
   | { type: 'hold-state'; scenarioId: ScenarioId; holding: boolean; progress: number }
   | { type: 'round-win'; scenarioId: ScenarioId; streak: number; partyMode: boolean; perfect: boolean }
   | { type: 'round-fail'; scenarioId: ScenarioId; reason: 'timeout' | 'wrong-input' }
   | { type: 'shield-saved'; scenarioId: ScenarioId }
   | { type: 'speed-up'; tier: number; label: string; levelName: string }
-  | { type: 'grandma-wine'; wineCount: number; duration: number; quip: string }
+  | { type: 'grandma-wine'; wineCount: number; duration: number; quip: string; drunkLevel: number }
+  | { type: 'lights-change'; state: LightsState }
   | { type: 'powerup-used'; powerUpId: PowerUpId; label: string }
   | { type: 'powerup-earned'; powerUpId: PowerUpId; label: string }
   | { type: 'fever-start'; rounds: number }
   | { type: 'mission-complete'; label: string; rewardPoints: number }
   | { type: 'crazy-event'; eventId: CrazyEventId; label: string }
+  | { type: 'million-victory'; finalScore: number }
   | { type: 'game-reset' };
 
 export interface RunSummary {
@@ -114,6 +129,7 @@ export interface RunSummary {
   rankTitle: string;
   rankSubtitle: string;
   isNewRecord: boolean;
+  isMillionVictory?: boolean;
 }
 
 export interface HudSnapshot {
@@ -122,6 +138,7 @@ export interface HudSnapshot {
   roundNumber: number;
   roundsCleared: number;
   score: number;
+  targetScore: number; // 1,000,000 pts triggers Movie Credits Finale!
   bestScore: number;
   streak: number;
   maxStreak: number;
@@ -131,12 +148,21 @@ export interface HudSnapshot {
   speedTier: number;
   levelName: string;
   speedBanner: string | null;
-  // Grandma's wine / tipsy system
+  // Persistent escalating drunkenness, room lighting chaos & dynamic control placement
   wineCups: number;
+  drunkLevel: number; // 0..1 persistent drunkenness that never fades once started (paused briefly by Café con Anís)
+  drunkLabel: string; // e.g. "Sobrio", "Achispado", "Borrachera Permanente", "Ves Doble", "Coma de Polvorón"
+  lightsState: LightsState; // 'normal' | 'flicker' | 'blackout' | 'disco'
+  controlMode: ControlMode; // 'dock' (screen zones) or 'object' (the 3D game prop itself is the button!)
+  buttonAnchor: ButtonAnchor; // relocating screen zone per level when controlMode === 'dock'
+  targetObjectLabel: string; // Spanish name of the 3D prop that becomes the button in 'object' mode
+  doubleVision: boolean; // renders ghostly duplicate button/card shimmer at high drunk levels
+  buttonDodgeChance: number; // 0..1 playful dodge chance when hovering action button
+  buttonScale: number; // shrinks/breathes slightly at higher levels
   tipsyRemaining: number;
   tipsyDuration: number;
   tipsyBanner: string | null;
-  tipsyShiftX: number; // -1..1 offset factor for moving action buttons while dizzy
+  tipsyShiftX: number; // -1..1 offset factor for moving action buttons while drunk
   tipsyShiftY: number; // -1..1 offset factor
   // Mejoras (Power-Ups), Fiebre Navideña, Live Mission & Album Progress
   powerUps: PowerUpInventory;
@@ -146,7 +172,8 @@ export interface HudSnapshot {
   partyMode: boolean;
   feverCharge: number; // 0..4
   feverRounds: number; // > 0 when ¡FIEBRE NAVIDEÑA ×3! is active
-  scoreMultiplier: number; // live total multiplier (1, 2, 3, 6)
+  scoreMultiplier: number; // live total multiplier (level score boost * double * fever)
+  levelScoreBoost: number; // escalating level multiplier so 1,000,000 pts is thrillingly reachable
   lastPointsAwarded: number;
   lastWasPerfect: boolean;
   isNewStory: boolean;

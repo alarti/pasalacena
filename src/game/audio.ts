@@ -431,4 +431,38 @@ export class SobremesaAudio {
     osc.start(now);
     osc.stop(now + 0.35);
   }
+
+  public playVictoryFanfare(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Cinema brass + warm chime chord progression (C5 -> E5 -> G5 -> B5 -> C6)
+    const sequence = [
+      { f: 523.25, delay: 0, dur: 0.45 },
+      { f: 659.25, delay: 0.14, dur: 0.45 },
+      { f: 783.99, delay: 0.28, dur: 0.5 },
+      { f: 987.77, delay: 0.44, dur: 0.55 },
+      { f: 1046.5, delay: 0.62, dur: 1.4 },
+    ];
+    sequence.forEach(({ f, delay, dur }) => {
+      const t = now + delay;
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      sub.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      sub.frequency.setValueAtTime(f * 0.5, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      sub.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      sub.start(t);
+      osc.stop(t + dur + 0.05);
+      sub.stop(t + dur + 0.05);
+    });
+  }
 }

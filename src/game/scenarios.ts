@@ -786,20 +786,114 @@ export const GRANDMA_WINE_QUIPS: string[] = [
   'La Abuela te sirve a rebosar: «¡Venga, que te veo muy serio!»',
 ];
 
+export const SCENARIO_OBJECT_LABELS: Record<ScenarioId, string> = {
+  politica: 'Botella de Rioja',
+  polvoron: 'Bandeja de Polvorones',
+  vino: 'Tu Copa de Vino',
+  gambas: 'Bandeja de Gambas',
+  perro_jamon: 'Plato de Jamón',
+  loteria: 'Décimo en la Bandeja',
+  cuentachistes: 'El Tío Paco',
+  suegra_receta: 'La Abuela',
+  plomos: 'El Candelabro',
+  cripto_primo: 'Botella de Rioja',
+  bingo: 'La Pandereta del Bingo',
+  pacharan: 'Tu Copa de Pacharán',
+  amigo_invisible: 'Regalo de la Abuela',
+  cunado_guitarra: 'La Pandereta',
+  suegro_siesta: 'El Tío Paco',
+  sobras_taper: 'La Abuela',
+  karaoke_micro: 'La Pandereta Karaoke',
+  novia_sobrino: 'Madre del Sobrino',
+  policia: 'La Pandereta',
+  platos: 'Plato de Porcelana',
+  turron: 'Turrón de Alicante',
+  discurso: 'Tu Copa',
+  ia: 'Botella de Rioja',
+  cava: 'Botella de Cava',
+  villancico: 'La Pandereta',
+  whatsapp: 'El Móvil en la Mesa',
+  vuelta_casa: 'Táper de Croquetas',
+  guardia_civil: 'El Volante',
+  alcoholemia: 'El Etilómetro',
+};
+
+export const MILLION_TARGET_SCORE = 1_000_000;
+
 export interface SpeedTierConfig {
   tier: number;
   minCleared: number;
   multiplier: number;
+  scoreBoost: number; // Escalating arcade multiplier so hitting 1,000,000 pts is epic & achievable!
+  baseDrunk: number; // Permanent drunkenness floor (0..1) that never fades from Nivel 2 onward
   levelName: string;
   banner: string;
 }
 
 export const SPEED_TIERS: SpeedTierConfig[] = [
-  { tier: 1, minCleared: 0, multiplier: 1.0, levelName: 'Nivel 1 · Entrantes y Marisco', banner: '' },
-  { tier: 2, minCleared: 3, multiplier: 1.1, levelName: 'Nivel 2 · Plomos, Bingo y Postres', banner: '¡NIVEL 2: SE ANIMA LA MESA!' },
-  { tier: 3, minCleared: 6, multiplier: 1.22, levelName: 'Nivel 3 · Debates, Cripto e IA', banner: '¡NIVEL 3: LOCURA NAVIDEÑA!' },
-  { tier: 4, minCleared: 9, multiplier: 1.34, levelName: 'Nivel 4 · Vuelta a Casa y Guardia Civil', banner: '¡NIVEL 4: VIAJE DE VUELTA!' },
-  { tier: 5, minCleared: 13, multiplier: 1.48, levelName: 'Nivel 5 · Madrugada Legendaria', banner: '¡NIVEL 5: DESCONTROL TOTAL!' },
+  {
+    tier: 1,
+    minCleared: 0,
+    multiplier: 1.0,
+    scoreBoost: 1,
+    baseDrunk: 0,
+    levelName: 'Nivel 1 · Entrantes y Marisco',
+    banner: '',
+  },
+  {
+    tier: 2,
+    minCleared: 3,
+    multiplier: 1.12,
+    scoreBoost: 3,
+    baseDrunk: 0.3,
+    levelName: 'Nivel 2 · Primeros Vinos y Plomos',
+    banner: '¡NIVEL 2: LA BORRACHERA YA NO SE VA!',
+  },
+  {
+    tier: 3,
+    minCleared: 6,
+    multiplier: 1.24,
+    scoreBoost: 12,
+    baseDrunk: 0.5,
+    levelName: 'Nivel 3 · Parpadeo y Botones Bailones',
+    banner: '¡NIVEL 3: PARPADEO DE LUCES Y MAREO!',
+  },
+  {
+    tier: 4,
+    minCleared: 9,
+    multiplier: 1.36,
+    scoreBoost: 45,
+    baseDrunk: 0.68,
+    levelName: 'Nivel 4 · Vuelta a Casa y Guardia Civil',
+    banner: '¡NIVEL 4: CARRETERA Y APAGONES!',
+  },
+  {
+    tier: 5,
+    minCleared: 13,
+    multiplier: 1.48,
+    scoreBoost: 140,
+    baseDrunk: 0.82,
+    levelName: 'Nivel 5 · Visión Doble y Botones Escurridizos',
+    banner: '¡NIVEL 5: VES DOBLE Y SALTAN LOS PLOMOS!',
+  },
+  {
+    tier: 6,
+    minCleared: 16,
+    multiplier: 1.6,
+    scoreBoost: 320,
+    baseDrunk: 0.92,
+    levelName: 'Nivel 6 · 4:00 AM Modo Discoteca y Apagón',
+    banner: '¡NIVEL 6: CAOS TOTAL A OSCURAS!',
+  },
+  {
+    tier: 7,
+    minCleared: 20,
+    multiplier: 1.72,
+    scoreBoost: 600,
+    baseDrunk: 1.0,
+    levelName: 'Nivel 7 · Rumbo al Millón de Puntos',
+    banner: '¡NIVEL 7: ÚLTIMO TRAMO AL MILLÓN!',
+  },
 ];
 
 export function getSpeedTierConfig(roundsCleared: number): SpeedTierConfig {
@@ -812,10 +906,25 @@ export function getSpeedTierConfig(roundsCleared: number): SpeedTierConfig {
   return current;
 }
 
-export function getSurvivalRank(roundsCleared: number): {
+export function getDrunkLabel(drunkLevel: number): string {
+  if (drunkLevel <= 0.05) return 'Sobrio';
+  if (drunkLevel < 0.36) return 'Achispado (fijo)';
+  if (drunkLevel < 0.58) return 'Puntillo Permanente';
+  if (drunkLevel < 0.78) return '¡Ves Doble!';
+  if (drunkLevel < 0.93) return 'Borrachera Nivel Cuñado';
+  return '¡Modo 5:00 AM Total!';
+}
+
+export function getSurvivalRank(roundsCleared: number, isMillionVictory = false): {
   title: string;
   subtitle: string;
 } {
+  if (isMillionVictory) {
+    return {
+      title: '¡Héroe del Millón de Nochebuena!',
+      subtitle: 'Llegaste al 1.000.000 de puntos a oscuras, viendo doble y esquivando todos los botones.',
+    };
+  }
   if (roundsCleared >= 15) {
     return {
       title: 'Leyenda de Nochebuena',
@@ -859,5 +968,5 @@ export function getNextRankHint(roundsCleared: number): string | null {
       return `¡Te faltaron solo ${diff} ${diff === 1 ? 'ronda' : 'rondas'} para «${title}»!`;
     }
   }
-  return null;
+  return '¡Alcanza 1.000.000 pts para desbloquear los Créditos de Película!';
 }

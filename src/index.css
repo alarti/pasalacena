@@ -88,6 +88,52 @@
   }
 }
 
+@keyframes drunk-ghost {
+  0%, 100% {
+    transform: translate3d(-14px, -6px, 0) rotate(-3deg);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(16px, 8px, 0) rotate(3.5deg);
+    opacity: 0.28;
+  }
+}
+
+@keyframes light-flicker {
+  0%, 19%, 22%, 62%, 64%, 100% {
+    opacity: 0.04;
+  }
+  20%, 21%, 63% {
+    opacity: 0.72;
+  }
+  78% {
+    opacity: 0.48;
+  }
+  80% {
+    opacity: 0.08;
+  }
+}
+
+@keyframes movie-credits-crawl {
+  0% {
+    transform: translate3d(0, 72vh, 0);
+  }
+  100% {
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+@keyframes object-beacon-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 0.55;
+  }
+}
+
 .animate-stamp-pop {
   animation: stamp-pop 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -104,11 +150,36 @@
   animation: nudge-right 750ms ease-in-out infinite;
 }
 
+.animate-drunk-ghost {
+  animation: drunk-ghost 1.7s ease-in-out infinite;
+}
+
+.animate-light-flicker {
+  animation: light-flicker 1.9s steps(1, end) infinite;
+}
+
+.animate-movie-credits {
+  animation: movie-credits-crawl 44s linear infinite;
+}
+
+.animate-movie-credits-fast {
+  animation: movie-credits-crawl 20s linear infinite;
+}
+
+.animate-object-beacon {
+  animation: object-beacon-pulse 1.15s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-stamp-pop,
   .animate-prompt-in,
   .animate-nudge-left,
-  .animate-nudge-right {
+  .animate-nudge-right,
+  .animate-drunk-ghost,
+  .animate-light-flicker,
+  .animate-movie-credits,
+  .animate-movie-credits-fast,
+  .animate-object-beacon {
     animation: none;
   }
 }

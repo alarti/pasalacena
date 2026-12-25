@@ -73,12 +73,12 @@ test('starts easier with 4 lives, 3 starting Mejoras, and triggers Grandma wine 
   assert.ok(snap.tipsyShiftX !== 0 || snap.tipsyShiftY !== 0);
   assert.ok(triggers.some((t) => t.type === 'grandma-wine' && t.wineCount === 1));
 
-  // After tipsy duration expires, blur and button shifts clear cleanly
+  // Drunkenness is now PERMANENT from Level 2 onward (never fades back to 0 even after tipsy banner ends!)
   advance(engine, 5.2);
   snap = engine.getSnapshot();
   assert.equal(snap.tipsyRemaining, 0);
-  assert.equal(snap.tipsyShiftX, 0);
-  assert.equal(snap.tipsyShiftY, 0);
+  assert.ok(snap.drunkLevel >= 0.3, `Expected permanent drunkLevel >= 0.3, got ${snap.drunkLevel}`);
+  assert.ok(snap.tipsyShiftX !== 0 || snap.tipsyShiftY !== 0);
 });
 
 test('includes all 8 new crazy Spanish Nochebuena stories plus novia_sobrino & policia', () => {
@@ -303,4 +303,77 @@ test('adds 6 new stories and drives addictive Fiebre ×3, Retos, Perfecto, and S
   assert.equal(snap.feverRounds, 3);
   assert.equal(snap.scoreMultiplier >= 3, true);
   assert.ok(snap.discoveredCount >= 4);
+});
+
+test('escalating levels lock permanent drunkenness, double-vision, button dodge, blackouts, and 1,000,000-pt victory finale', () => {
+  let savedScore = 0;
+  const engine = new SobremesaEngine({
+    rng: () => 0.2,
+    onSaveBest: (s) => {
+      savedScore = s;
+    },
+  });
+
+  engine.startNewRun('karaoke_micro', {
+    startTier: 5,
+    startScore: 990_000,
+    forceLights: 'blackout',
+    forceControlMode: 'dock',
+  });
+  advance(engine, 0.3);
+
+  let snap = engine.getSnapshot();
+  assert.equal(snap.speedTier, 5);
+  assert.equal(snap.lightsState, 'blackout');
+  assert.equal(snap.doubleVision, true);
+  assert.ok(snap.drunkLevel >= 0.8);
+  assert.ok(snap.buttonScale < 1);
+  assert.ok(snap.levelScoreBoost >= 140);
+
+  // Hover dodge works on high drunk dock buttons (capped at 2 dodges per round)
+  assert.equal(engine.dodgeActionButton(), true);
+  assert.equal(engine.dodgeActionButton(), true);
+  assert.equal(engine.dodgeActionButton(), false);
+
+  // Completing the round pushes score past 1,000,000 and enters Movie Credits Victory!
+  const triggers = [];
+  for (let i = 0; i < snap.tapsRequired; i++) {
+    triggers.push(...engine.handleInput({ type: 'tap' }));
+  }
+
+  snap = engine.getSnapshot();
+  assert.equal(snap.phase, 'victory');
+  assert.ok(snap.score >= 1_000_000);
+  assert.equal(snap.summary?.isMillionVictory, true);
+  assert.equal(savedScore, snap.score);
+  assert.ok(triggers.some((t) => t.type === 'million-victory'));
+});
+
+test('relocates button anchors across levels and switches rounds into 3D object-as-button mode', () => {
+  // Level 1 starts at classic bottom-center dock
+  const engineL1 = new SobremesaEngine({ rng: () => 0.8 });
+  engineL1.startNewRun('politica');
+  let snap = engineL1.getSnapshot();
+  assert.equal(snap.controlMode, 'dock');
+  assert.equal(snap.buttonAnchor, 'bottom-center');
+
+  // Level 3 with high rng picks dock mode relocated off bottom-center (mid/side flanks)
+  const engineDock = new SobremesaEngine({ rng: () => 0.85 });
+  engineDock.startNewRun('turron', { startTier: 3 });
+  snap = engineDock.getSnapshot();
+  assert.equal(snap.controlMode, 'dock');
+  assert.notEqual(snap.buttonAnchor, 'bottom-center');
+
+  // Level 3 with low rng switches into 3D object-as-button mode with scenario object label!
+  const engineObj = new SobremesaEngine({ rng: () => 0.1 });
+  engineObj.startNewRun('turron', { startTier: 3 });
+  snap = engineObj.getSnapshot();
+  assert.equal(snap.controlMode, 'object');
+  assert.equal(snap.targetObjectLabel, 'Turrón de Alicante');
+
+  // Explicit forceControlMode works on highway scenes too
+  engineObj.startNewRun('alcoholemia', { startTier: 4, forceControlMode: 'object' });
+  snap = engineObj.getSnapshot();
+  assert.equal(snap.controlMode, 'object');
+  assert.equal(snap.targetObjectLabel, 'El Etilómetro');
 });

@@ -3,10 +3,20 @@ import { GameHud } from './components/GameHud';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { StatusModal } from './components/StatusModal';
 import { TitleOverlay } from './components/TitleOverlay';
+import { VictoryCredits } from './components/VictoryCredits';
 import { SobremesaAudio } from './game/audio';
 import { SobremesaEngine } from './game/engine';
 import { SobremesaScene } from './game/scene';
-import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent, PowerUpId, ScenarioId } from './game/types';
+import type {
+  ButtonAnchor,
+  ControlMode,
+  HudSnapshot,
+  LightsState,
+  PhysicsTrigger,
+  PlayerInputEvent,
+  PowerUpId,
+  ScenarioId,
+} from './game/types';
 
 const STORAGE_BEST_SCORE_KEY = 'sobremesa_best_score_v1';
 const STORAGE_BEST_ROUNDS_KEY = 'sobremesa_best_rounds_v1';
@@ -53,6 +63,8 @@ function saveStoredBest(score: number, rounds: number): void {
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const timerBarRef = useRef<HTMLDivElement | null>(null);
+  const flashlightRef = useRef<HTMLDivElement | null>(null);
+  const objectTargetRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SobremesaScene | null>(null);
   const audioRef = useRef<SobremesaAudio | null>(null);
 
@@ -141,7 +153,14 @@ export default function App() {
         audio.playPowerUpFanfare();
       } else if (trigger.type === 'shield-saved') {
         audio.playShieldSave();
+      } else if (trigger.type === 'lights-change') {
+        if (trigger.state === 'blackout') audio.playPowerOutage();
+      } else if (trigger.type === 'million-victory') {
+        audio.playVictoryFanfare();
       } else if (trigger.type === 'round-start') {
+        if (trigger.lightsState === 'blackout' && trigger.scenarioId !== 'plomos') {
+          audio.playPowerOutage();
+        }
         if (trigger.scenarioId === 'vino' || trigger.scenarioId === 'platos' || trigger.scenarioId === 'pacharan') {
           audio.playGlassClink(0.95);
         } else if (
@@ -168,8 +187,16 @@ export default function App() {
     const snap = engine.getSnapshot();
     document.body.dataset.state = snap.phase;
     sceneRef.current?.setGamePhase(snap.phase);
+    sceneRef.current?.setChaosState(snap.drunkLevel, snap.lightsState, snap.controlMode);
     setHud(snap);
   }, []);
+
+  const handleButtonDodge = useCallback(() => {
+    const dodged = engineRef.current?.dodgeActionButton();
+    if (dodged) {
+      syncHudImmediate();
+    }
+  }, [syncHudImmediate]);
 
   const dispatchInput = useCallback(
     (event: PlayerInputEvent) => {
@@ -258,11 +285,42 @@ export default function App() {
     };
     canvas?.addEventListener('webglcontextlost', onContextLost);
 
-    // Support ?autostart=1 (and optional ?scenario=...) for automated testing and direct jump-in
+    // Support ?autostart=1 (plus optional ?scenario=, ?tier=, ?lights=, ?control=, ?anchor=, ?score=, ?victory=1)
     const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      const forcedScenario = params.get('scenario') as import('./game/types').ScenarioId | null;
-      const triggers = engineRef.current!.startNewRun(forcedScenario ?? undefined);
+    if (params.get('autostart') === '1' || params.get('victory') === '1') {
+      const forcedScenario = params.get('scenario') as ScenarioId | null;
+      const tierParam = params.get('tier');
+      const scoreParam = params.get('score');
+      const lightsParam = params.get('lights') as LightsState | null;
+      const controlParam = params.get('control') as ControlMode | null;
+      const anchorParam = params.get('anchor') as ButtonAnchor | null;
+      const immediateVictory = params.get('victory') === '1';
+      const validAnchors: ButtonAnchor[] = [
+        'bottom-center',
+        'bottom-left',
+        'bottom-right',
+        'mid-left',
+        'mid-right',
+        'upper-left',
+        'upper-right',
+      ];
+      const triggers = engineRef.current!.startNewRun(forcedScenario ?? undefined, {
+        startTier: tierParam ? parseInt(tierParam, 10) : undefined,
+        startScore: scoreParam ? parseInt(scoreParam, 10) : undefined,
+        forceLights:
+          lightsParam && ['normal', 'flicker', 'blackout', 'disco'].includes(lightsParam)
+            ? lightsParam
+            : undefined,
+        forceControlMode:
+          controlParam && (controlParam === 'dock' || controlParam === 'object')
+            ? controlParam
+            : undefined,
+        forceAnchor:
+          anchorParam && validAnchors.includes(anchorParam)
+            ? anchorParam
+            : undefined,
+        immediateVictory,
+      });
       processTriggers(triggers);
     }
     syncHudImmediate();
@@ -277,11 +335,21 @@ export default function App() {
       const snap = engine.getSnapshot();
       document.body.dataset.state = snap.phase;
       scene?.setGamePhase(snap.phase);
+      scene?.setChaosState(snap.drunkLevel, snap.lightsState, snap.controlMode);
 
       // Update countdown bar via direct DOM ref at full frame rate (zero React re-renders)
       if (timerBarRef.current && snap.roundDuration > 0) {
         const ratio = Math.max(0, Math.min(1, snap.timeRemaining / snap.roundDuration));
         timerBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+
+      // Sync 3D world-projected object button directly via CSS vars at full frame rate (zero React re-renders!)
+      if (objectTargetRef.current && snap.controlMode === 'object' && scene) {
+        const proj = scene.getProjectedTargetScreenPos();
+        if (proj.visible) {
+          objectTargetRef.current.style.setProperty('--ox', `${Math.round(proj.x)}px`);
+          objectTargetRef.current.style.setProperty('--oy', `${Math.round(proj.y)}px`);
+        }
       }
 
       // Urgency tick in final 2 seconds of an active round
@@ -297,7 +365,7 @@ export default function App() {
 
       // Throttle React HUD updates to discrete state changes or <= 10Hz for timers/progress
       const now = performance.now();
-      const tipsyKey = `${snap.wineCups}|${snap.tipsyRemaining > 0 ? 1 : 0}|${snap.tipsyShiftX.toFixed(2)}`;
+      const tipsyKey = `${snap.wineCups}|${snap.drunkLevel.toFixed(2)}|${snap.lightsState}|${snap.controlMode}|${snap.buttonAnchor}|${snap.tipsyRemaining > 0 ? 1 : 0}|${snap.tipsyShiftX.toFixed(2)},${snap.tipsyShiftY.toFixed(2)}`;
       const perkKey = `${snap.powerUps.cafe_anis},${snap.powerUps.taper_croquetas},${snap.powerUps.zambomba_loca}|${snap.slowMoActive ? 1 : 0}|${snap.shieldActive ? 1 : 0}|${snap.doublePointsRounds}|${snap.feverCharge},${snap.feverRounds}|${snap.activeMission?.progress ?? 0}|${snap.missionBanner ?? ''}|${snap.powerUpBanner ?? ''}|${snap.crazyEvent ?? ''}|${snap.lastPointsAwarded}`;
       const phaseKey = `${snap.phase}|${snap.roundPhase}|${snap.roundNumber}|${snap.lives}|${snap.score}|${snap.outcome}|${snap.tapsDone}|${snap.isHolding}|${snap.speedBanner ?? ''}|${tipsyKey}|${perkKey}`;
       if (phaseKey !== lastPhaseKeyRef.current || now - lastHudSyncRef.current >= 100) {
@@ -336,6 +404,17 @@ export default function App() {
         if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') {
           e.preventDefault();
           handleStart();
+        }
+        return;
+      }
+
+      if (phase === 'victory') {
+        if (e.code === 'KeyR') {
+          e.preventDefault();
+          handleStart();
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          handleReturnTitle();
         }
         return;
       }
@@ -424,12 +503,17 @@ export default function App() {
       window.removeEventListener('blur', releaseAllInputs);
       document.removeEventListener('visibilitychange', releaseAllInputs);
     };
-  }, [dispatchInput, handlePause, handleResume, handleStart, handleToggleMute, handleUsePowerUp]);
+  }, [dispatchInput, handlePause, handleResume, handleReturnTitle, handleStart, handleToggleMute, handleUsePowerUp]);
 
-  // Direct canvas pointer/touch gesture recognizer (swipe left/right, rapid tap, press-and-hold)
+  // Direct canvas pointer/touch gesture recognizer (in 'object' mode, raycasts directly onto the 3D prop!)
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const snap = engineRef.current!.getSnapshot();
     if (snap.phase !== 'playing' || !snap.scenario) return;
+
+    if (snap.controlMode === 'object') {
+      const hitProp = sceneRef.current?.hitTestTargetObject(e.clientX, e.clientY) ?? false;
+      if (!hitProp) return; // Must click/drag directly on the glowing 3D object!
+    }
 
     gestureRef.current = {
       active: true,
@@ -449,8 +533,14 @@ export default function App() {
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      const px = ((e.clientX - rect.left) / rect.width) * 100;
+      const py = ((e.clientY - rect.top) / rect.height) * 100;
+      if (flashlightRef.current) {
+        flashlightRef.current.style.setProperty('--lx', `${px.toFixed(1)}%`);
+        flashlightRef.current.style.setProperty('--ly', `${py.toFixed(1)}%`);
+      }
+      const nx = (px / 100) * 2 - 1;
+      const ny = (py / 100) * 2 - 1;
       sceneRef.current?.setPointerTilt(nx, ny);
     }
 
@@ -472,8 +562,7 @@ export default function App() {
     dispatchInput({ type: 'hold-end' });
   };
 
-  // Brief woozy blur flash ("durante un instante") right after Grandma fills your glass,
-  // while camera sway and moving buttons continue for the full tipsy spell!
+  // Persistent escalating drunk blur + intense wine-pour blur spike!
   const tipsyElapsed =
     hud.phase === 'playing' && hud.tipsyRemaining > 0
       ? Math.max(0, hud.tipsyDuration - hud.tipsyRemaining)
@@ -482,8 +571,13 @@ export default function App() {
     hud.phase === 'playing' && hud.tipsyRemaining > 0 && tipsyElapsed < 1.35
       ? Math.sin((tipsyElapsed / 1.35) * Math.PI)
       : 0;
-  const drunkBlurPx = blurPulse > 0.05 ? (blurPulse * 4.2).toFixed(2) : '0';
-  const isTipsy = hud.phase === 'playing' && hud.tipsyRemaining > 0;
+  const persistentBlur =
+    hud.phase === 'playing' && hud.drunkLevel > 0.14
+      ? (hud.drunkLevel - 0.14) * 2.4
+      : 0;
+  const totalBlur = persistentBlur + blurPulse * 3.4;
+  const isDrunk = hud.phase === 'playing' && (hud.drunkLevel > 0.08 || hud.tipsyRemaining > 0);
+  const canvasScale = isDrunk ? (1.015 + hud.drunkLevel * 0.045).toFixed(3) : '1';
 
   return (
     <main className="relative w-full h-full overflow-hidden bg-[#160c0e]">
@@ -494,11 +588,15 @@ export default function App() {
         onPointerMove={onStagePointerMove}
         onPointerUp={onStagePointerUp}
         onPointerCancel={onStagePointerUp}
-        data-tipsy={isTipsy ? 'true' : 'false'}
+        data-tipsy={isDrunk ? 'true' : 'false'}
+        data-lights={hud.lightsState}
         className="fixed inset-0 z-10 w-full h-full cursor-grab active:cursor-grabbing transition-transform duration-300"
         style={{
-          filter: blurPulse > 0.05 ? `blur(${drunkBlurPx}px) saturate(1.18)` : 'none',
-          transform: isTipsy ? 'scale(1.03)' : 'scale(1)',
+          filter:
+            totalBlur > 0.08
+              ? `blur(${totalBlur.toFixed(2)}px) saturate(${(1.08 + hud.drunkLevel * 0.25).toFixed(2)})`
+              : 'none',
+          transform: `scale(${canvasScale})`,
         }}
       />
 
@@ -530,10 +628,13 @@ export default function App() {
           hud={hud}
           muted={muted}
           timerBarRef={timerBarRef}
+          flashlightRef={flashlightRef}
+          objectTargetRef={objectTargetRef}
           onToggleMute={handleToggleMute}
           onPause={handlePause}
           onRestart={handleStart}
           onUsePowerUp={handleUsePowerUp}
+          onButtonDodge={handleButtonDodge}
           onDirectSwipeLeft={() => dispatchInput({ type: 'swipe-left' })}
           onDirectSwipeRight={() => dispatchInput({ type: 'swipe-right' })}
           onDirectTap={() => dispatchInput({ type: 'tap' })}
@@ -549,6 +650,14 @@ export default function App() {
           roundNumber={hud.roundNumber}
           summary={hud.summary}
           onResume={handleResume}
+          onRestart={handleStart}
+          onReturnTitle={handleReturnTitle}
+        />
+      )}
+
+      {hud.phase === 'victory' && hud.summary && (
+        <VictoryCredits
+          summary={hud.summary}
           onRestart={handleStart}
           onReturnTitle={handleReturnTitle}
         />

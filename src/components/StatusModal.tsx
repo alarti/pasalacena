@@ -113,7 +113,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
               <div>
                 <span className="block text-xs text-[#d7bc95]">Puntuación</span>
                 <span className="font-mono-num text-2xl font-bold text-[#f4c96b]">
-                  {score}
+                  {score.toLocaleString('es-ES')}
                 </span>
               </div>
             </div>
@@ -165,16 +165,16 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                 <span className="block text-[10px] text-[#d7bc95] uppercase">Puntos</span>
                 <span
                   data-testid="summary-score"
-                  className="font-mono-num text-xl font-bold text-[#f4c96b]"
+                  className="font-mono-num text-lg sm:text-xl font-bold text-[#f4c96b]"
                 >
-                  {summary?.score ?? score}
+                  {(summary?.score ?? score).toLocaleString('es-ES')}
                 </span>
               </div>
               <div className="border-l border-[#deb660]/20">
                 <span className="block text-[10px] text-[#d7bc95] uppercase">Rondas</span>
                 <span
                   data-testid="summary-rounds"
-                  className="font-mono-num text-xl font-bold text-[#fdf5e6]"
+                  className="font-mono-num text-lg sm:text-xl font-bold text-[#fdf5e6]"
                 >
                   {summary?.roundsCleared ?? 0}
                 </span>
@@ -183,15 +183,15 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                 <span className="block text-[10px] text-[#d7bc95] uppercase">Copas</span>
                 <span
                   data-testid="summary-wine"
-                  className="font-mono-num text-xl font-bold text-[#f9a8d4]"
+                  className="font-mono-num text-lg sm:text-xl font-bold text-[#f9a8d4]"
                 >
                   {summary?.wineCups ?? 0}
                 </span>
               </div>
               <div className="border-l border-[#deb660]/20">
                 <span className="block text-[10px] text-[#d7bc95] uppercase">Récord</span>
-                <span className="font-mono-num text-xl font-bold text-[#e7cf9d]">
-                  {summary?.bestScore ?? 0}
+                <span className="font-mono-num text-lg sm:text-xl font-bold text-[#e7cf9d]">
+                  {(summary?.bestScore ?? 0).toLocaleString('es-ES')}
                 </span>
               </div>
             </div>
