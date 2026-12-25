@@ -393,6 +393,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -400,9 +404,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/configure-pages@v5
-      - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+        with:
+          enablement: true
+      - run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
       - run: npm run build
       - run: touch dist/.nojekyll && cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
@@ -420,23 +431,23 @@ jobs:
         </section>
 
         <section class="card" aria-labelledby="check-title">
-          <h2 id="check-title">03. Lista rápida antes de compartir</h2>
+          <h2 id="check-title">03. Lista rápida y solución de problemas</h2>
           <div class="checklist">
             <label class="check-item">
               <input type="checkbox" checked />
-              <span><code>vite.config.ts</code> configurado con <code>base: './'</code></span>
+              <span><code>vite.config.ts</code> con <code>base: './'</code> y sin conflictos de dependencias en <code>package.json</code></span>
             </label>
             <label class="check-item">
               <input type="checkbox" checked />
-              <span><code>.github/workflows/deploy.yml</code> creado y compatible sin <code>package-lock.json</code></span>
+              <span><code>.github/workflows/deploy.yml</code> usa Node 22 y activa Pages automáticamente</span>
             </label>
             <label class="check-item">
               <input type="checkbox" />
-              <span>Repositorio subido a GitHub en rama <code>main</code></span>
+              <span>Repositorio <strong>público</strong> subido a GitHub en la rama <code>main</code></span>
             </label>
             <label class="check-item">
               <input type="checkbox" />
-              <span><strong>Settings → Pages → Source</strong> configurado en <strong>GitHub Actions</strong></span>
+              <span>Si sale pantalla en blanco: comprueba que <strong>Settings → Pages → Source</strong> esté en <strong>GitHub Actions</strong> (no «Deploy from a branch»)</span>
             </label>
           </div>
         </section>

@@ -21,20 +21,22 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Configurar GitHub Pages
+      - name: Configurar y activar GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Instalar dependencias
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --no-audit --no-fund
           else
-            npm install --no-audit --no-fund
+            npm install --no-audit --no-fund --legacy-peer-deps
           fi
 
       - name: Compilar juego 3D para producción
