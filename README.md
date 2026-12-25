@@ -2,13 +2,20 @@
 
 Juego 3D de reflejos, humor navideño y físicas realistas construido con **Three.js**, **Cannon.js (`cannon-es`)** y **React**.
 
-## Alojamiento gratuito en GitHub Pages
+## Alojamiento gratuito en GitHub Pages con GitHub Actions
 
-El repositorio ya incluye `base: './'` en `vite.config.ts` y el workflow automático en `.github/workflows/deploy.yml`:
+El proyecto ya está completamente preparado para desplegarse gratis en GitHub Pages:
+
+- `vite.config.ts` configurado con `base: './'` para funcionar en cualquier subruta de `github.io`.
+- `.github/workflows/deploy.yml` listo para compilar con Vite, generar `.nojekyll` y `404.html`, y publicar automáticamente al hacer `push` a `main` o `master`.
+- Página interactiva de configuración incluida en [`public/configurar-github.html`](./public/configurar-github.html) (disponible en `/configurar-github.html` una vez publicado).
+
+### Pasos para activar tu sitio
 
 1. Sube este repositorio a GitHub en la rama `main`.
-2. Ve a **Settings → Pages → Build and deployment → Source** y selecciona **GitHub Actions**.
-3. En menos de 1 minuto tu juego estará publicado gratis en `https://<tu-usuario>.github.io/<nombre-del-repo>/`.
+2. Entra en **Settings → Pages → Build and deployment → Source** y selecciona **GitHub Actions**.
+3. Ve a la pestaña **Actions** y espera ~1 minuto a que termine el despliegue en verde.
+4. Abre `https://<tu-usuario>.github.io/<tu-repositorio>/` y compártelo en la cena.
 
 ## Desarrollo local
 

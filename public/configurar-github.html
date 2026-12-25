@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Configurar GitHub Pages y Actions · Sobrevive a la Sobremesa</title>
+    <meta
+      name="description"
+      content="Guía interactiva para publicar gratis Sobrevive a la Sobremesa en GitHub Pages usando GitHub Actions."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #160b0e;
+        --surface: #231015;
+        --surface-2: #2d141b;
+        --border: rgba(226, 184, 94, 0.38);
+        --gold: #f0c96d;
+        --gold-muted: #d8b56c;
+        --crimson: #9a192c;
+        --crimson-hover: #b51f35;
+        --text: #fdf5e6;
+        --text-muted: #dec8ac;
+        --ok: #22c55e;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top center, #33131b 0%, var(--bg) 58%);
+        color: var(--text);
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+      }
+
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        font-family: 'Fraunces', Georgia, serif;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--gold);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px 22px;
+        border-radius: 10px;
+        background: var(--crimson);
+        color: var(--text);
+        border: 2px solid var(--gold);
+        font-weight: 700;
+        font-size: 0.95rem;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 150ms ease, transform 150ms ease;
+        white-space: nowrap;
+      }
+
+      .btn-primary:hover {
+        background: var(--crimson-hover);
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--surface-2);
+        color: var(--gold);
+        border: 1px solid var(--border);
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: background 150ms ease;
+      }
+
+      .btn-secondary:hover {
+        background: #3d1c25;
+      }
+
+      .hero {
+        padding: 40px 0 28px;
+      }
+
+      .kicker {
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gold-muted);
+        margin: 0 0 8px;
+      }
+
+      h1 {
+        font-family: 'Fraunces', Georgia, serif;
+        font-size: clamp(2rem, 4.2vw, 3.1rem);
+        line-height: 1.12;
+        margin: 0 0 14px;
+        text-wrap: balance;
+      }
+
+      .lead {
+        max-width: 65ch;
+        color: var(--text-muted);
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 24px;
+        margin-top: 24px;
+      }
+
+      h2 {
+        font-family: 'Fraunces', Georgia, serif;
+        font-size: 1.45rem;
+        margin: 0 0 12px;
+        color: var(--gold);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 14px;
+      }
+
+      label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--gold-muted);
+        margin-bottom: 6px;
+      }
+
+      input[type='text'] {
+        width: 100%;
+        padding: 11px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #14090c;
+        color: var(--text);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.92rem;
+      }
+
+      input[type='text']:focus {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .url-preview {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border-radius: 10px;
+        background: #14090c;
+        border: 1px solid rgba(240, 201, 109, 0.45);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .url-text {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.95rem;
+        color: #93f5b2;
+        word-break: break-all;
+      }
+
+      .steps {
+        list-style: none;
+        padding: 0;
+        margin: 16px 0 0;
+        display: grid;
+        gap: 14px;
+      }
+
+      .step {
+        padding: 16px 18px;
+        border-radius: 10px;
+        background: #1a0b0f;
+        border: 1px solid rgba(226, 184, 94, 0.22);
+      }
+
+      .step-title {
+        font-weight: 700;
+        color: var(--text);
+        margin: 0 0 6px;
+      }
+
+      .step p {
+        margin: 0;
+        font-size: 0.94rem;
+        color: var(--text-muted);
+      }
+
+      pre {
+        margin: 12px 0 0;
+        padding: 16px;
+        border-radius: 10px;
+        background: #120709;
+        border: 1px solid rgba(226, 184, 94, 0.25);
+        overflow-x: auto;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        color: #f6e7cb;
+      }
+
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .code-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.82rem;
+        color: var(--gold-muted);
+      }
+
+      .checklist {
+        display: grid;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .check-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.94rem;
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .check-item input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--gold);
+      }
+
+      .status-note {
+        font-size: 0.84rem;
+        color: #86efac;
+        min-height: 1.2em;
+        margin-top: 8px;
+      }
+
+      footer {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./">Sobrevive a la Sobremesa</a>
+        <a class="btn-primary" href="./">Jugar ahora en 3D</a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <p class="kicker">Alojamiento Gratuito · GitHub Pages + GitHub Actions</p>
+          <h1>Publica tu juego 3D en GitHub en 3 minutos</h1>
+          <p class="lead">
+            Este proyecto ya viene preconfigurado con rutas relativas (<code>base: './'</code>),
+            archivo <code>.nojekyll</code> y el flujo automático
+            <code>.github/workflows/deploy.yml</code> listo para desplegar gratis en GitHub Pages.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="url-gen-title">
+          <h2 id="url-gen-title">01. Genera tu enlace y comandos de GitHub</h2>
+          <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem">
+            Escribe tu usuario de GitHub y el nombre del repositorio para obtener tu dirección pública y los comandos exactos.
+          </p>
+
+          <div class="grid-2">
+            <div>
+              <label for="gh-user">Usuario de GitHub</label>
+              <input id="gh-user" type="text" value="albertoarce" autocomplete="off" />
+            </div>
+            <div>
+              <label for="gh-repo">Nombre del repositorio</label>
+              <input id="gh-repo" type="text" value="sobrevive-a-la-sobremesa" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="url-preview">
+            <div>
+              <div style="font-size: 0.76rem; color: var(--gold-muted)">Tu sitio web gratuito será:</div>
+              <div id="live-url" class="url-text">https://albertoarce.github.io/sobrevive-a-la-sobremesa/</div>
+            </div>
+            <button type="button" class="btn-secondary" id="copy-url-btn">Copiar enlace</button>
+          </div>
+
+          <div class="code-head">
+            <span class="code-label">Comandos para subir por primera vez</span>
+            <button type="button" class="btn-secondary" id="copy-git-btn">Copiar comandos</button>
+          </div>
+          <pre id="git-commands"></pre>
+          <div id="copy-status" class="status-note" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="card" aria-labelledby="steps-title">
+          <h2 id="steps-title">02. Activa GitHub Actions y GitHub Pages</h2>
+          <ol class="steps">
+            <li class="step">
+              <div class="step-title">1. Sube el proyecto a un repositorio público en GitHub</div>
+              <p>
+                Puedes usar el botón <strong>GitHub</strong> en Google AI Studio o ejecutar los comandos
+                anteriores desde tu terminal en la rama <code>main</code>.
+              </p>
+            </li>
+            <li class="step">
+              <div class="step-title">2. Cambia el origen de Pages a «GitHub Actions»</div>
+              <p>
+                Dentro de tu repositorio en GitHub, entra en
+                <strong>Settings → Pages → Build and deployment → Source</strong> y elige
+                <strong>GitHub Actions</strong>.
+              </p>
+            </li>
+            <li class="step">
+              <div class="step-title">3. Comprueba el despliegue automático</div>
+              <p>
+                Abre la pestaña <strong>Actions</strong> y verás ejecutarse
+                <em>Desplegar Sobrevive a la Sobremesa en GitHub Pages</em>. Cuando termine en verde,
+                tu juego 3D estará online y listo para compartir en la mesa.
+              </p>
+            </li>
+          </ol>
+
+          <div class="code-head">
+            <span class="code-label">.github/workflows/deploy.yml (ya incluido en el proyecto)</span>
+            <button type="button" class="btn-secondary" id="copy-yml-btn">Copiar workflow</button>
+          </div>
+          <pre id="workflow-code">name: Desplegar Sobrevive a la Sobremesa en GitHub Pages
+
+on:
+  push:
+    branches: ['main', 'master']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/configure-pages@v5
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm run build
+      - run: touch dist/.nojekyll && cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4</pre>
+        </section>
+
+        <section class="card" aria-labelledby="check-title">
+          <h2 id="check-title">03. Lista rápida antes de compartir</h2>
+          <div class="checklist">
+            <label class="check-item">
+              <input type="checkbox" checked />
+              <span><code>vite.config.ts</code> configurado con <code>base: './'</code></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" checked />
+              <span><code>.github/workflows/deploy.yml</code> creado y compatible sin <code>package-lock.json</code></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" />
+              <span>Repositorio subido a GitHub en rama <code>main</code></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" />
+              <span><strong>Settings → Pages → Source</strong> configurado en <strong>GitHub Actions</strong></span>
+            </label>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>Sobrevive a la Sobremesa · Juego 3D con Three.js y Cannon.js</span>
+        <span>Créditos: Alberto Arce · Betatester: Mario Arce</span>
+      </footer>
+    </div>
+
+    <script>
+      const userInput = document.getElementById('gh-user');
+      const repoInput = document.getElementById('gh-repo');
+      const liveUrlEl = document.getElementById('live-url');
+      const gitCommandsEl = document.getElementById('git-commands');
+      const copyStatusEl = document.getElementById('copy-status');
+      const workflowCodeEl = document.getElementById('workflow-code');
+
+      function sanitize(val, fallback) {
+        const cleaned = (val || '').trim().replace(/[^a-zA-Z0-9._-]/g, '');
+        return cleaned || fallback;
+      }
+
+      function updatePreview() {
+        const user = sanitize(userInput.value, 'tu-usuario');
+        const repo = sanitize(repoInput.value, 'sobrevive-a-la-sobremesa');
+        const pagesUrl = `https://${user}.github.io/${repo}/`;
+        liveUrlEl.textContent = pagesUrl;
+        gitCommandsEl.textContent = [
+          'git init',
+          'git add .',
+          'git commit -m "Publicar Sobrevive a la Sobremesa 3D"',
+          'git branch -M main',
+          `git remote add origin https://github.com/${user}/${repo}.git`,
+          'git push -u origin main',
+        ].join('\n');
+      }
+
+      async function copyText(text, msg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copyStatusEl.textContent = msg;
+        } catch {
+          copyStatusEl.textContent = msg;
+        }
+        window.setTimeout(() => {
+          copyStatusEl.textContent = '';
+        }, 3000);
+      }
+
+      userInput.addEventListener('input', updatePreview);
+      repoInput.addEventListener('input', updatePreview);
+
+      document.getElementById('copy-url-btn').addEventListener('click', () => {
+        copyText(liveUrlEl.textContent, 'Enlace de GitHub Pages copiado.');
+      });
+      document.getElementById('copy-git-btn').addEventListener('click', () => {
+        copyText(gitCommandsEl.textContent, 'Comandos Git copiados al portapapeles.');
+      });
+      document.getElementById('copy-yml-btn').addEventListener('click', () => {
+        copyText(workflowCodeEl.textContent, 'Workflow de GitHub Actions copiado.');
+      });
+
+      updatePreview();
+    </script>
+  </body>
+</html>
