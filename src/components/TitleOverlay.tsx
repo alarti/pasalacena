@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TitleCrestSvg } from './HudIcons';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleOverlayProps {
   bestScore: number;
@@ -40,7 +41,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         }}
       >
         <div className="pointer-events-auto flex flex-col items-center gap-2">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               type="button"
               data-start="true"
@@ -54,6 +55,8 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                 Sentarse a la Mesa
               </span>
             </button>
+
+            <PWAInstallButton />
 
             <button
               type="button"
