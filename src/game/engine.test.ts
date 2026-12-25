@@ -251,3 +251,56 @@ test('pause freezes timers and resume continues cleanly', () => {
   advance(engine, 0.5);
   assert.ok(engine.getSnapshot().timeRemaining < beforePause);
 });
+
+test('adds 6 new stories and drives addictive Fiebre ×3, Retos, Perfecto, and Story Album', () => {
+  assert.equal(SCENARIOS.pacharan.mechanic, 'swipe-right');
+  assert.equal(SCENARIOS.amigo_invisible.mechanic, 'hold');
+  assert.equal(SCENARIOS.cunado_guitarra.mechanic, 'tap-rapid');
+  assert.equal(SCENARIOS.suegro_siesta.mechanic, 'swipe-left');
+  assert.equal(SCENARIOS.sobras_taper.mechanic, 'hold');
+  assert.equal(SCENARIOS.karaoke_micro.mechanic, 'tap-rapid');
+
+  let savedAlbum: string[] = [];
+  const engine = new SobremesaEngine({
+    rng: () => 0.5,
+    onSaveDiscovered: (list) => {
+      savedAlbum = list;
+    },
+  });
+
+  engine.startNewRun('pacharan');
+  let snap = engine.getSnapshot();
+  assert.equal(snap.totalScenarios, 29);
+  assert.equal(snap.isNewStory, true);
+  assert.ok(snap.activeMission !== null);
+
+  // Instant fast swipe triggers ¡PERFECTO!, stamps Story Album, charges Fiebre (1/4)
+  engine.handleInput({ type: 'swipe-right' });
+  snap = engine.getSnapshot();
+  assert.equal(snap.lastWasPerfect, true);
+  assert.ok(snap.lastPointsAwarded >= 200);
+  assert.equal(snap.discoveredCount, 1);
+  assert.ok(savedAlbum.includes('pacharan'));
+  assert.equal(snap.feverCharge, 1);
+
+  // Clear 3 more rounds quickly -> hits 4-streak -> activates ¡FIEBRE NAVIDEÑA ×3! & completes first Reto!
+  for (let i = 0; i < 3; i++) {
+    advance(engine, 1.4);
+    const s = engine.getSnapshot();
+    const m = s.scenario?.mechanic;
+    if (m === 'swipe-left') engine.handleInput({ type: 'swipe-left' });
+    else if (m === 'swipe-right') engine.handleInput({ type: 'swipe-right' });
+    else if (m === 'tap-rapid') {
+      for (let t = 0; t < s.tapsRequired; t++) engine.handleInput({ type: 'tap' });
+    } else if (m === 'hold') {
+      engine.handleInput({ type: 'hold-start' });
+      advance(engine, 2.7);
+      engine.handleInput({ type: 'hold-end' });
+    }
+  }
+
+  snap = engine.getSnapshot();
+  assert.equal(snap.feverRounds, 3);
+  assert.equal(snap.scoreMultiplier >= 3, true);
+  assert.ok(snap.discoveredCount >= 4);
+});

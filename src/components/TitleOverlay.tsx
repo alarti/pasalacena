@@ -5,12 +5,16 @@ import { PWAInstallButton } from './PWAInstallButton';
 interface TitleOverlayProps {
   bestScore: number;
   bestRounds: number;
+  discoveredCount: number;
+  totalScenarios: number;
   onStart: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   bestScore,
   bestRounds,
+  discoveredCount,
+  totalScenarios,
   onStart,
 }) => {
   const [showCredits, setShowCredits] = useState(false);
@@ -67,13 +71,19 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             </button>
           </div>
 
-          {bestScore > 0 && (
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[#f2d699] hud-stroke-sm font-mono-num">
-              <span>Récord: {bestScore} pts</span>
-              <span aria-hidden="true">·</span>
-              <span>{bestRounds} rondas</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm text-[#f2d699] hud-stroke-sm font-mono-num">
+            {bestScore > 0 && (
+              <>
+                <span>Récord: {bestScore} pts</span>
+                <span aria-hidden="true">·</span>
+                <span>{bestRounds} rondas</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span data-testid="title-album-progress">
+              Álbum: {discoveredCount}/{totalScenarios} historias
+            </span>
+          </div>
         </div>
 
         {/* Single flat borderless inline control hint + crisp credit line */}

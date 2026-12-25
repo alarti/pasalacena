@@ -6,10 +6,11 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { SobremesaAudio } from './game/audio';
 import { SobremesaEngine } from './game/engine';
 import { SobremesaScene } from './game/scene';
-import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent, PowerUpId } from './game/types';
+import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent, PowerUpId, ScenarioId } from './game/types';
 
 const STORAGE_BEST_SCORE_KEY = 'sobremesa_best_score_v1';
 const STORAGE_BEST_ROUNDS_KEY = 'sobremesa_best_rounds_v1';
+const STORAGE_ALBUM_KEY = 'sobremesa_album_v1';
 
 function readStoredInt(key: string): number {
   try {
@@ -18,6 +19,25 @@ function readStoredInt(key: string): number {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   } catch {
     return 0;
+  }
+}
+
+function readStoredAlbum(): ScenarioId[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_ALBUM_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ScenarioId[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredAlbum(discovered: ScenarioId[]): void {
+  try {
+    window.localStorage.setItem(STORAGE_ALBUM_KEY, JSON.stringify(discovered));
+  } catch {
+    // Ignore storage errors
   }
 }
 
@@ -41,7 +61,9 @@ export default function App() {
     engineRef.current = new SobremesaEngine({
       initialBestScore: typeof window !== 'undefined' ? readStoredInt(STORAGE_BEST_SCORE_KEY) : 0,
       initialBestRounds: typeof window !== 'undefined' ? readStoredInt(STORAGE_BEST_ROUNDS_KEY) : 0,
+      initialDiscoveredScenarios: typeof window !== 'undefined' ? readStoredAlbum() : [],
       onSaveBest: saveStoredBest,
+      onSaveDiscovered: saveStoredAlbum,
     });
   }
 
@@ -112,14 +134,21 @@ export default function App() {
         } else {
           audio.playPowerUpFanfare();
         }
-      } else if (trigger.type === 'powerup-earned') {
+      } else if (trigger.type === 'powerup-earned' || trigger.type === 'mission-complete') {
+        audio.playPowerUpFanfare();
+      } else if (trigger.type === 'fever-start') {
+        audio.playPartyHorn();
         audio.playPowerUpFanfare();
       } else if (trigger.type === 'shield-saved') {
         audio.playShieldSave();
       } else if (trigger.type === 'round-start') {
-        if (trigger.scenarioId === 'vino' || trigger.scenarioId === 'platos') {
+        if (trigger.scenarioId === 'vino' || trigger.scenarioId === 'platos' || trigger.scenarioId === 'pacharan') {
           audio.playGlassClink(0.95);
-        } else if (trigger.scenarioId === 'villancico' || trigger.scenarioId === 'bingo') {
+        } else if (
+          trigger.scenarioId === 'villancico' ||
+          trigger.scenarioId === 'bingo' ||
+          trigger.scenarioId === 'karaoke_micro'
+        ) {
           audio.playTambourineTick();
         } else if (trigger.scenarioId === 'novia_sobrino') {
           audio.playDoorbell();
@@ -269,7 +298,7 @@ export default function App() {
       // Throttle React HUD updates to discrete state changes or <= 10Hz for timers/progress
       const now = performance.now();
       const tipsyKey = `${snap.wineCups}|${snap.tipsyRemaining > 0 ? 1 : 0}|${snap.tipsyShiftX.toFixed(2)}`;
-      const perkKey = `${snap.powerUps.cafe_anis},${snap.powerUps.taper_croquetas},${snap.powerUps.zambomba_loca}|${snap.slowMoActive ? 1 : 0}|${snap.shieldActive ? 1 : 0}|${snap.doublePointsRounds}|${snap.powerUpBanner ?? ''}|${snap.crazyEvent ?? ''}`;
+      const perkKey = `${snap.powerUps.cafe_anis},${snap.powerUps.taper_croquetas},${snap.powerUps.zambomba_loca}|${snap.slowMoActive ? 1 : 0}|${snap.shieldActive ? 1 : 0}|${snap.doublePointsRounds}|${snap.feverCharge},${snap.feverRounds}|${snap.activeMission?.progress ?? 0}|${snap.missionBanner ?? ''}|${snap.powerUpBanner ?? ''}|${snap.crazyEvent ?? ''}|${snap.lastPointsAwarded}`;
       const phaseKey = `${snap.phase}|${snap.roundPhase}|${snap.roundNumber}|${snap.lives}|${snap.score}|${snap.outcome}|${snap.tapsDone}|${snap.isHolding}|${snap.speedBanner ?? ''}|${tipsyKey}|${perkKey}`;
       if (phaseKey !== lastPhaseKeyRef.current || now - lastHudSyncRef.current >= 100) {
         lastPhaseKeyRef.current = phaseKey;
@@ -490,6 +519,8 @@ export default function App() {
         <TitleOverlay
           bestScore={hud.bestScore}
           bestRounds={readStoredInt(STORAGE_BEST_ROUNDS_KEY)}
+          discoveredCount={hud.discoveredCount}
+          totalScenarios={hud.totalScenarios}
           onStart={handleStart}
         />
       )}

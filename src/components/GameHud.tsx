@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Coffee, Cookie, PartyPopper, Shield, Sparkles, Timer } from 'lucide-react';
+import { Coffee, Cookie, Flame, PartyPopper, Shield, Sparkles, Target, Timer } from 'lucide-react';
 import { POWERUP_META, POWERUP_ORDER } from '../game/scenarios';
 import type { HudSnapshot, PowerUpId } from '../game/types';
 import {
@@ -316,20 +316,79 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <Timer className="w-3 h-3" /> Calma
               </span>
             )}
-            {(hud.doublePointsRounds > 0 || hud.crazyEvent === 'doble_puntos') && (
+            {(hud.doublePointsRounds > 0 || hud.crazyEvent === 'doble_puntos' || hud.feverRounds > 0) && (
               <span
                 data-testid="hud-double-active"
                 className="inline-flex items-center gap-1 text-[10px] font-bold text-[#f9a8d4] whitespace-nowrap"
               >
-                <Sparkles className="w-3 h-3" /> ×2 pts
+                <Sparkles className="w-3 h-3" /> ×{hud.scoreMultiplier} pts
               </span>
             )}
           </div>
+
+          {/* Fiebre Navideña Combo Gauge (4 wins -> ×3 Fever!) */}
+          <div
+            data-testid="hud-fever-meter"
+            className="flex items-center gap-1.5 pt-0.5 border-t border-[#d8b15e]/20"
+          >
+            <Flame
+              className={`w-3.5 h-3.5 shrink-0 ${
+                hud.feverRounds > 0 ? 'text-[#fb923c] animate-pulse' : 'text-[#d8b15e]/75'
+              }`}
+            />
+            <div className="flex items-center gap-1">
+              {[0, 1, 2, 3].map((pip) => {
+                const lit = hud.feverRounds > 0 || pip < hud.feverCharge;
+                return (
+                  <span
+                    key={pip}
+                    className={`h-1.5 w-4 rounded-xs transition-colors ${
+                      hud.feverRounds > 0
+                        ? 'bg-[#fb923c]'
+                        : lit
+                          ? 'bg-[#f4cf75]'
+                          : 'bg-[#3d1c24]'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <span
+              className={`text-[10px] font-bold whitespace-nowrap ${
+                hud.feverRounds > 0 ? 'text-[#fdba74]' : 'text-[#d8bfa0]'
+              }`}
+            >
+              {hud.feverRounds > 0 ? `¡FIEBRE ×3! (${hud.feverRounds})` : 'Fiebre'}
+            </span>
+          </div>
+
+          {/* Live Bite-Sized Reto Tracker */}
+          {hud.activeMission && (
+            <div
+              data-testid="hud-mission"
+              className="flex items-center gap-1.5 text-[10px] text-[#f5e3c2] leading-tight"
+            >
+              <Target className="w-3 h-3 shrink-0 text-[#86efac]" />
+              <span className="truncate max-w-[165px] sm:max-w-[200px]">{hud.activeMission.label}</span>
+              <span className="font-mono-num font-bold text-[#86efac] shrink-0">
+                {hud.activeMission.progress}/{hud.activeMission.target}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Center Situation Card: aligned to top band on desktop so the guests' faces stay 100% clear */}
         <div className="order-3 sm:order-2 flex flex-col items-center w-full sm:flex-1 sm:max-w-xl mx-auto">
-          {hud.powerUpBanner && (
+          {hud.missionBanner && (
+            <div
+              data-testid="mission-banner"
+              className="mb-1.5 px-4 py-1 rounded-lg bg-[#065f46] border border-[#6ee7b7]/80 text-[#ecfdf5] font-bold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
+            >
+              {hud.missionBanner}
+            </div>
+          )}
+
+          {!hud.missionBanner && hud.powerUpBanner && (
             <div
               data-testid="powerup-banner"
               className="mb-1.5 px-4 py-1 rounded-lg bg-[#14532d] border border-[#86efac]/75 text-[#f0fdf4] font-semibold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
@@ -338,7 +397,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {!hud.powerUpBanner && hud.tipsyBanner && (
+          {!hud.missionBanner && !hud.powerUpBanner && hud.tipsyBanner && (
             <div
               data-testid="tipsy-banner"
               className="mb-1.5 px-4 py-1.5 rounded-lg bg-[#881337] border border-[#f9a8d4]/70 text-[#fff1f2] font-semibold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
@@ -347,7 +406,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {!hud.powerUpBanner && !hud.tipsyBanner && hud.crazyEventBanner && (
+          {!hud.missionBanner && !hud.powerUpBanner && !hud.tipsyBanner && hud.crazyEventBanner && (
             <div
               data-testid="crazy-event-banner"
               className="mb-1.5 px-4 py-1 rounded-lg bg-[#4c1d95] border border-[#c4b5fd]/75 text-[#f5f3ff] font-bold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
@@ -373,12 +432,24 @@ export const GameHud: React.FC<GameHudProps> = ({
               style={{ backgroundColor: 'rgba(29, 13, 17, 0.92)' }}
             >
               <div className="flex items-center justify-between gap-3 text-xs text-[#e7c474] mb-0.5">
-                <span className="font-bold tracking-wide">{scenario.speaker}</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold tracking-wide">{scenario.speaker}</span>
+                  {hud.isNewStory && (
+                    <span
+                      data-testid="new-story-tag"
+                      className="px-1.5 py-0.5 rounded bg-[#92400e] border border-[#fde68a]/60 text-[10px] font-bold text-[#fef3c7] uppercase tracking-wider"
+                    >
+                      ¡Nueva!
+                    </span>
+                  )}
+                </div>
                 <span className="font-mono-num text-[#f5e3c2]">
                   {hud.roundPhase === 'active'
                     ? `${hud.timeRemaining.toFixed(1)}s`
                     : hud.outcome === 'win'
-                      ? '¡SALVADO!'
+                      ? hud.lastWasPerfect
+                        ? '¡PERFECTO!'
+                        : '¡SALVADO!'
                       : hud.outcome === 'fail'
                         ? '¡CAOS!'
                         : 'PREPÁRATE'}
@@ -407,7 +478,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                           ? '#ef4444'
                           : hud.timeRemaining < 1.3
                             ? '#ef4444'
-                            : '#e6b84c',
+                            : hud.feverRounds > 0
+                              ? '#fb923c'
+                              : '#e6b84c',
                   }}
                 />
               </div>
@@ -424,7 +497,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                   : 'bg-[#7f1d1d] border-[#fca5a5] text-[#fef2f2]'
               }`}
             >
-              {hud.outcome === 'win' ? '¡SOBREMESA SALVADA!' : '¡DRAMA FAMILIAR!'}
+              {hud.outcome === 'win'
+                ? hud.lastPointsAwarded > 0
+                  ? `${hud.lastWasPerfect ? '⚡ ¡PERFECTO!' : '¡SOBREMESA SALVADA!'} +${hud.lastPointsAwarded} pts`
+                  : '¡SOBREMESA SALVADA!'
+                : '¡DRAMA FAMILIAR!'}
             </div>
           )}
         </div>

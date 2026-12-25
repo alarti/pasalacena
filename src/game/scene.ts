@@ -624,7 +624,7 @@ export class SobremesaScene {
         break;
 
       case 'round-win':
-        this.handleWinVisual(trigger.scenarioId, trigger.partyMode);
+        this.handleWinVisual(trigger.scenarioId, trigger.partyMode, trigger.perfect);
         break;
 
       case 'round-fail':
@@ -636,6 +636,18 @@ export class SobremesaScene {
         this.blackoutActive = false;
         this.spawnBurst(new THREE.Vector3(0, 0.72, 0.35), 26, 0x4ade80, 2.5, 4.2);
         this.spawnBurst(new THREE.Vector3(0, 0.72, 0.35), 14, 0xf6c959, 2.2, 3.8);
+        break;
+
+      case 'fever-start':
+        this.partyBurstTimer = 1.9;
+        this.trauma = Math.min(1, this.trauma + 0.35);
+        this.spawnBurst(new THREE.Vector3(-0.7, 0.95, 0), 22, 0xf97316, 3.2, 4.0);
+        this.spawnBurst(new THREE.Vector3(0.7, 0.95, 0), 22, 0xfacc15, 3.2, 4.0);
+        break;
+
+      case 'mission-complete':
+        this.spawnBurst(new THREE.Vector3(0, 0.9, 0.2), 24, 0x34d399, 2.8, 3.6);
+        this.spawnBurst(new THREE.Vector3(0, 0.9, 0.2), 14, 0xfde047, 2.4, 3.4);
         break;
 
       case 'speed-up':
@@ -771,9 +783,19 @@ export class SobremesaScene {
     } else if (scenarioId === 'turron') {
       this.restoreKeyProp(this.turronLeftProp);
       this.restoreKeyProp(this.turronRightProp);
-    } else if (scenarioId === 'villancico' || scenarioId === 'bingo') {
+    } else if (scenarioId === 'villancico' || scenarioId === 'bingo' || scenarioId === 'karaoke_micro') {
       this.restoreKeyProp(this.tambourineProp);
       this.tambourineBeatTimer = 0;
+    } else if (scenarioId === 'suegro_siesta') {
+      // Snoring rattles the crystal glasses!
+      this.playerGlassProp.body.angularVelocity.set(0.3, 0, 1.1);
+      this.cunadoGlassProp.body.angularVelocity.set(-0.3, 0, -1.1);
+      this.trauma = Math.min(1, this.trauma + 0.16);
+    } else if (scenarioId === 'pacharan') {
+      this.restoreKeyProp(this.playerGlassProp);
+      this.playerFillLevel = 0.96;
+      this.playerGlassRig.setFill(this.playerFillLevel);
+      this.spawnBurst(new THREE.Vector3(0.46, 0.56, 0.86), 14, 0xbe123c, 1.8, 6.5);
     } else if (scenarioId === 'plomos') {
       this.blackoutActive = true;
       this.spawnBurst(new THREE.Vector3(0, 1.1, -0.8), 18, 0xfacc15, 2.4, 5.5);
@@ -916,6 +938,16 @@ export class SobremesaScene {
       this.spawnBurst(new THREE.Vector3(0, 0.85, -0.4), 14, 0xfef08a, 2.6, 4.5);
       this.keyLight.intensity = 1.4;
       this.trauma = Math.min(1, this.trauma + 0.15);
+    } else if (scenarioId === 'cunado_guitarra' || scenarioId === 'karaoke_micro') {
+      this.tambourineProp.body.velocity.y = 1.2 + progress * 0.7;
+      this.spawnBurst(
+        new THREE.Vector3(0.2, 0.45, 0.25),
+        12,
+        scenarioId === 'karaoke_micro' ? 0xd946ef : 0xf59e0b,
+        2.4,
+        4.5,
+      );
+      this.trauma = Math.min(1, this.trauma + 0.15);
     } else if (scenarioId === 'alcoholemia') {
       this.breathProgress = progress;
       const reading = Math.max(0, (1 - progress) * 0.48).toFixed(2).replace('.', ',');
@@ -925,12 +957,12 @@ export class SobremesaScene {
     }
   }
 
-  private handleWinVisual(scenarioId: ScenarioId, partyMode = false): void {
+  private handleWinVisual(scenarioId: ScenarioId, partyMode = false, perfect = false): void {
     this.hitstopTimer = 0.045;
     this.blackoutActive = false;
-    if (partyMode) {
-      this.partyBurstTimer = Math.max(this.partyBurstTimer, 0.75);
-      this.spawnBurst(new THREE.Vector3(0, 0.92, -0.1), 16, 0xfde047, 2.8, 4.0);
+    if (partyMode || perfect) {
+      this.partyBurstTimer = Math.max(this.partyBurstTimer, partyMode ? 0.75 : 0.35);
+      this.spawnBurst(new THREE.Vector3(0, 0.92, -0.1), perfect ? 20 : 14, 0xfde047, 2.9, 4.0);
     }
     if (scenarioId === 'politica' || scenarioId === 'ia' || scenarioId === 'cripto_primo') {
       // Start pouring wine animation from Rioja bottle into El Cuñado's glass
@@ -1602,12 +1634,14 @@ export class SobremesaScene {
         (this.activeScenario === 'politica' ||
           this.activeScenario === 'ia' ||
           this.activeScenario === 'gambas' ||
-          this.activeScenario === 'cripto_primo'),
+          this.activeScenario === 'cripto_primo' ||
+          this.activeScenario === 'cunado_guitarra'),
       isPlaying &&
         (this.activeScenario === 'politica' ||
           this.activeScenario === 'ia' ||
           this.activeScenario === 'gambas' ||
-          this.activeScenario === 'cripto_primo'),
+          this.activeScenario === 'cripto_primo' ||
+          this.activeScenario === 'cunado_guitarra'),
       0,
     );
     animateGuest(
@@ -1618,10 +1652,13 @@ export class SobremesaScene {
           this.activeScenario === 'loteria' ||
           this.activeScenario === 'suegra_receta' ||
           this.activeScenario === 'bingo' ||
+          this.activeScenario === 'amigo_invisible' ||
+          this.activeScenario === 'sobras_taper' ||
           this.grandmaPourTimer > 0),
       isPlaying &&
         (this.activeScenario === 'villancico' ||
           this.activeScenario === 'bingo' ||
+          this.activeScenario === 'sobras_taper' ||
           this.grandmaPourTimer > 0),
       2.1,
     );
@@ -1630,9 +1667,13 @@ export class SobremesaScene {
       isPlaying &&
         (this.activeScenario === 'cava' ||
           this.activeScenario === 'discurso' ||
-          this.activeScenario === 'cuentachistes'),
+          this.activeScenario === 'cuentachistes' ||
+          this.activeScenario === 'pacharan' ||
+          this.activeScenario === 'suegro_siesta'),
       isPlaying &&
-        (this.activeScenario === 'cava' || this.activeScenario === 'cuentachistes'),
+        (this.activeScenario === 'cava' ||
+          this.activeScenario === 'cuentachistes' ||
+          this.activeScenario === 'pacharan'),
       4.2,
     );
     // Tuck Grandma & Uncle slightly back during doorway scenes so they don't overlap!

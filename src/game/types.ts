@@ -16,6 +16,12 @@ export type ScenarioId =
   | 'plomos'
   | 'cripto_primo'
   | 'bingo'
+  | 'pacharan'
+  | 'amigo_invisible'
+  | 'cunado_guitarra'
+  | 'suegro_siesta'
+  | 'sobras_taper'
+  | 'karaoke_micro'
   | 'novia_sobrino'
   | 'policia'
   | 'cava'
@@ -34,6 +40,17 @@ export type PowerUpId = 'cafe_anis' | 'taper_croquetas' | 'zambomba_loca';
 export type PowerUpInventory = Record<PowerUpId, number>;
 
 export type CrazyEventId = 'fiesta' | 'doble_puntos' | 'mesa_loca' | 'apagon';
+
+export type MissionKind = 'streak' | 'perfects' | 'powerups' | 'rounds' | 'wine';
+
+export interface ActiveMission {
+  id: string;
+  kind: MissionKind;
+  label: string;
+  progress: number;
+  target: number;
+  rewardPoints: number;
+}
 
 export type CharacterId = 'cunado' | 'abuela' | 'tio' | 'mujer' | 'policia' | 'guardia' | 'mesa';
 
@@ -68,13 +85,15 @@ export type PhysicsTrigger =
   | { type: 'round-start'; scenarioId: ScenarioId; speedMultiplier: number; crazyEvent?: CrazyEventId | null }
   | { type: 'tap-progress'; scenarioId: ScenarioId; progress: number }
   | { type: 'hold-state'; scenarioId: ScenarioId; holding: boolean; progress: number }
-  | { type: 'round-win'; scenarioId: ScenarioId; streak: number; partyMode: boolean }
+  | { type: 'round-win'; scenarioId: ScenarioId; streak: number; partyMode: boolean; perfect: boolean }
   | { type: 'round-fail'; scenarioId: ScenarioId; reason: 'timeout' | 'wrong-input' }
   | { type: 'shield-saved'; scenarioId: ScenarioId }
   | { type: 'speed-up'; tier: number; label: string; levelName: string }
   | { type: 'grandma-wine'; wineCount: number; duration: number; quip: string }
   | { type: 'powerup-used'; powerUpId: PowerUpId; label: string }
   | { type: 'powerup-earned'; powerUpId: PowerUpId; label: string }
+  | { type: 'fever-start'; rounds: number }
+  | { type: 'mission-complete'; label: string; rewardPoints: number }
   | { type: 'crazy-event'; eventId: CrazyEventId; label: string }
   | { type: 'game-reset' };
 
@@ -84,6 +103,11 @@ export interface RunSummary {
   roundsCleared: number;
   bestRounds: number;
   maxStreak: number;
+  perfectCount: number;
+  missionsCompleted: number;
+  discoveredCount: number;
+  totalScenarios: number;
+  nextRankHint: string | null;
   speedTier: number;
   levelName: string;
   wineCups: number;
@@ -114,12 +138,22 @@ export interface HudSnapshot {
   tipsyBanner: string | null;
   tipsyShiftX: number; // -1..1 offset factor for moving action buttons while dizzy
   tipsyShiftY: number; // -1..1 offset factor
-  // Mejoras (Power-Ups) & Crazy Fiesta Modifiers
+  // Mejoras (Power-Ups), Fiebre Navideña, Live Mission & Album Progress
   powerUps: PowerUpInventory;
   slowMoActive: boolean;
   shieldActive: boolean;
   doublePointsRounds: number;
   partyMode: boolean;
+  feverCharge: number; // 0..4
+  feverRounds: number; // > 0 when ¡FIEBRE NAVIDEÑA ×3! is active
+  scoreMultiplier: number; // live total multiplier (1, 2, 3, 6)
+  lastPointsAwarded: number;
+  lastWasPerfect: boolean;
+  isNewStory: boolean;
+  discoveredCount: number;
+  totalScenarios: number;
+  activeMission: ActiveMission | null;
+  missionBanner: string | null;
   powerUpBanner: string | null;
   crazyEvent: CrazyEventId | null;
   crazyEventBanner: string | null;

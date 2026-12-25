@@ -196,6 +196,26 @@ export const StatusModal: React.FC<StatusModalProps> = ({
               </div>
             </div>
 
+            {summary && (
+              <div className="mt-2.5 flex flex-col gap-1 text-center">
+                <div className="flex items-center justify-center gap-3 text-[11px] font-mono-num text-[#e7cf9d]">
+                  <span>Álbum: {summary.discoveredCount}/{summary.totalScenarios}</span>
+                  <span>·</span>
+                  <span>Perfectos: {summary.perfectCount}</span>
+                  <span>·</span>
+                  <span>Retos: {summary.missionsCompleted}</span>
+                </div>
+                {summary.nextRankHint && (
+                  <p
+                    data-testid="next-rank-hint"
+                    className="text-xs font-bold text-[#fde68a]"
+                  >
+                    {summary.nextRankHint}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Viral Social Share Panel */}
             {summary && socialLinks && (
               <div className="mt-4" data-testid="share-panel">

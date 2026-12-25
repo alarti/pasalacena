@@ -305,6 +305,148 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     ],
     accentHex: '#e11d48',
   },
+  pacharan: {
+    id: 'pacharan',
+    speaker: 'El Tío Paco',
+    character: 'tio',
+    situation: 'El tío saca una garrafa sin etiqueta de «pacharán casero del pueblo» y te llena el vaso',
+    instruction: 'Desliza a la derecha para dar el cambiazo por agua antes de abrasarte vivo',
+    shortAction: 'CAMBIAZO →',
+    keyHint: '→ / D',
+    mechanic: 'swipe-right',
+    baseDuration: 5.2,
+    minLevel: 1,
+    winQuips: [
+      '¡Manos de mago! Brindaste con agua fría y el tío juró que eres un campeón.',
+      '¡Garganta a salvo! Ese brebaje tenía más octanos que la gasolina.',
+      '«¡Qué suavito entra este año, tío!» Óscar al mejor actor secundario.',
+    ],
+    failQuips: [
+      '¡UFFF! Te lloran hasta las pestañas y hablas con voz de ogro (-1 Paciencia)',
+      'Eso no era pacharán, era combustible espacial de 1992.',
+      'El tío te palmea la espalda mientras echas humo por las orejas.',
+    ],
+    accentHex: '#9f1239',
+  },
+  amigo_invisible: {
+    id: 'amigo_invisible',
+    speaker: 'Amigo Invisible',
+    character: 'abuela',
+    situation: 'Abres el regalo del Amigo Invisible: ¡son unos calcetines con renos talla 36!',
+    instruction: 'Mantén pulsado para fingir una ilusión digna de un premio Goya',
+    shortAction: 'FINGE ILUSIÓN',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 5.3,
+    minLevel: 1,
+    holdTargetRatio: 0.45,
+    winQuips: [
+      '«¡Justo los que quería, qué fantasía!» La tía casi llora de emoción.',
+      '¡Interpretación magistral! Nadie notó tu cara de pánico inicial.',
+      'Te los pusiste encima de los zapatos y te llevaste una ovación.',
+    ],
+    failQuips: [
+      'Se te escapó un «¿esto tiene ticket regalo?» delante de quien los compró.',
+      'Silencio helado alrededor del árbol de Navidad (-1 Paciencia)',
+      '«Pues me costaron 18 euros en el mercadillo, desagradecido…»',
+    ],
+    accentHex: '#15803d',
+  },
+  cunado_guitarra: {
+    id: 'cunado_guitarra',
+    speaker: 'El Cuñado Cantautor',
+    character: 'cunado',
+    situation: 'Tu cuñado se cuelga la guitarra española y amenaza con tocar «Wonderwall» por rumbas',
+    instruction: 'Pulsa rápido para aplaudir fortísimo y dar el concierto por terminado',
+    shortAction: '¡APLAUDE YA!',
+    keyHint: 'CLIC / ESPACIO',
+    mechanic: 'tap-rapid',
+    baseDuration: 5.3,
+    minLevel: 1,
+    requiredTaps: 4,
+    winQuips: [
+      '«¡BRAVO, GENIO, QUÉ TEMAZO!» Se lo creyó y guardó la guitarra orgulloso.',
+      '¡Aplauso táctico! Ahorraste a la familia 25 minutos de acordes desafinados.',
+      '¡Ovación cerrada antes del segundo rasgueo! Eres un héroe.',
+    ],
+    failQuips: [
+      '¡Tarde! Ya ha pedido a todos que den palmas a destiempo (-1 Paciencia)',
+      'Lleva 4 estrofas inventándose la letra en inglés macarrónico.',
+      '«¡Ahora el estribillo todos juntos!» No hay escapatoria.',
+    ],
+    accentHex: '#d97706',
+  },
+  suegro_siesta: {
+    id: 'suegro_siesta',
+    speaker: '¡Ronquido Sísmico!',
+    character: 'tio',
+    situation: 'El abuelo se ha dormido en la silla y sus ronquidos hacen vibrar las copas de cristal',
+    instruction: 'Desliza a la izquierda para colocarle el cojín con sigilo ninja',
+    shortAction: 'PON EL COJÍN ←',
+    keyHint: '← / A',
+    mechanic: 'swipe-left',
+    baseDuration: 5.2,
+    minLevel: 2,
+    winQuips: [
+      '¡Silencio dorado! Ahora duerme como un angelito sin despertar al bloque.',
+      '¡Maniobra ninja de cojín! Las copas dejaron de temblar al instante.',
+      'Nadie notó nada y hasta el gato volvió al salón tranquilo.',
+    ],
+    failQuips: [
+      '¡BRRRRUUUM! Se despertó gritando «¡NO ESTABA DORMIDO, ESTABA PENSANDO!»',
+      'Una copa cayó rodando por la vibración sónica (-1 Paciencia)',
+      'El ronquido activó el asistente de voz de tres móviles a la vez.',
+    ],
+    accentHex: '#0284c7',
+  },
+  sobras_taper: {
+    id: 'sobras_taper',
+    speaker: 'La Abuela',
+    character: 'abuela',
+    situation: 'La abuela te mete 9 tápers de croquetas y caldo en una bolsa que cruje al límite',
+    instruction: 'Mantén pulsado para sujetar la bolsa por debajo antes de que reviente',
+    shortAction: 'SUJETA LOS TÁPERS',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 5.1,
+    minLevel: 2,
+    holdTargetRatio: 0.46,
+    winQuips: [
+      '¡Provisiones aseguradas hasta febrero! Ni una gota de caldo derramada.',
+      '¡Bíceps de acero! Tienes cena gratis toda la semana.',
+      '«Llévate también media barra de pan, hijo.» ¡Misión cumplida!',
+    ],
+    failQuips: [
+      '¡PLAF! Lluvia de croquetas y consomé por todo el rellano (-1 Paciencia)',
+      'El asa cedió y los vecinos salieron a ver el río de caldo.',
+      'Adiós a tus comidas del lunes, martes y miércoles…',
+    ],
+    accentHex: '#0f766e',
+  },
+  karaoke_micro: {
+    id: 'karaoke_micro',
+    speaker: '¡Karaoke 2:00 AM!',
+    character: 'mesa',
+    situation: 'Enchufan el micrófono de luces LED y suena «Mi Gran Noche» a volumen de estadio',
+    instruction: 'Pulsa rápido para dar el do de pecho y poner a toda la familia a bailar',
+    shortAction: '¡CANTA A TOPE!',
+    keyHint: 'CLIC / ESPACIO',
+    mechanic: 'tap-rapid',
+    baseDuration: 5.1,
+    minLevel: 2,
+    requiredTaps: 5,
+    winQuips: [
+      '«¿QUÉ PASARÁ, QUÉ MISTERIO HABRÁ?» ¡Hasta la abuela hizo los coros!',
+      '¡Estrella del pop navideño! Saliste en 14 historias de Instagram.',
+      '¡Acoplamiento evitado y ovación en pie por toda la casa!',
+    ],
+    failQuips: [
+      '¡PIIIIII! Acercaste el micro al altavoz y temblaron las ventanas (-1 Paciencia)',
+      'Te dio un gallo épico grabado en 4K por tu primo.',
+      'El vecino de arriba contestó golpeando la escoba contra el suelo.',
+    ],
+    accentHex: '#c026d3',
+  },
   novia_sobrino: {
     id: 'novia_sobrino',
     speaker: '¡Visita Sorpresa!',
@@ -617,6 +759,12 @@ export const ALL_SCENARIO_IDS: ScenarioId[] = [
   'plomos',
   'cripto_primo',
   'bingo',
+  'pacharan',
+  'amigo_invisible',
+  'cunado_guitarra',
+  'suegro_siesta',
+  'sobras_taper',
+  'karaoke_micro',
   'novia_sobrino',
   'policia',
   'platos',
@@ -696,4 +844,20 @@ export function getSurvivalRank(roundsCleared: number): {
     title: 'Víctima del Entrante',
     subtitle: 'Caíste antes de los postres. El año que viene, usa el Café con Anís.',
   };
+}
+
+export function getNextRankHint(roundsCleared: number): string | null {
+  const milestones: [number, string][] = [
+    [3, 'Sobrino Diplomático'],
+    [6, 'Superviviente del Turrón'],
+    [10, 'Piloto 0,0 de Madrugada'],
+    [15, 'Leyenda de Nochebuena'],
+  ];
+  for (const [target, title] of milestones) {
+    if (roundsCleared < target) {
+      const diff = target - roundsCleared;
+      return `¡Te faltaron solo ${diff} ${diff === 1 ? 'ronda' : 'rondas'} para «${title}»!`;
+    }
+  }
+  return null;
 }
