@@ -1,0 +1,554 @@
+import {
+  ALL_SCENARIO_IDS,
+  GRANDMA_WINE_QUIPS,
+  OPENING_SCENARIO_ORDER,
+  SCENARIOS,
+  getSpeedTierConfig,
+  getSurvivalRank,
+} from './scenarios';
+import type {
+  GamePhase,
+  HudSnapshot,
+  OutcomeKind,
+  PhysicsTrigger,
+  PlayerInputEvent,
+  RoundPhase,
+  RunSummary,
+  ScenarioDefinition,
+  ScenarioId,
+} from './types';
+
+export interface EngineOptions {
+  maxLives?: number;
+  initialBestScore?: number;
+  initialBestRounds?: number;
+  wineInterval?: number; // rounds cleared between Grandma wine refills (default 3)
+  rng?: () => number;
+  onSaveBest?: (bestScore: number, bestRounds: number) => void;
+}
+
+const INTRO_DELAY = 0.28;
+const RESOLVED_DELAY = 1.05;
+const MIN_ROUND_DURATION = 2.3;
+const SPEED_BANNER_DURATION = 1.5;
+const TIPSY_BASE_DURATION = 4.6;
+
+export class SobremesaEngine {
+  private phase: GamePhase = 'title';
+  private roundPhase: RoundPhase = 'intro';
+  private roundNumber = 0;
+  private roundsCleared = 0;
+  private score = 0;
+  private bestScore = 0;
+  private bestRounds = 0;
+  private streak = 0;
+  private maxStreak = 0;
+  private lives: number;
+  private readonly maxLives: number;
+  private readonly wineInterval: number;
+
+  private speedMultiplier = 1.0;
+  private speedTier = 1;
+  private levelName = 'Nivel 1 · Entrantes';
+  private speedBanner: string | null = null;
+  private speedBannerTimer = 0;
+
+  // Grandma wine / tipsy system
+  private wineCups = 0;
+  private tipsyRemaining = 0;
+  private tipsyDuration = TIPSY_BASE_DURATION;
+  private tipsyBanner: string | null = null;
+  private tipsyShiftX = 0;
+  private tipsyShiftY = 0;
+  private tipsyShuffleTimer = 0;
+
+  private currentScenario: ScenarioDefinition | null = null;
+  private lastScenarioId: ScenarioId | null = null;
+  private roundDuration = 4.8;
+  private timeRemaining = 4.8;
+  private phaseTimer = 0;
+
+  private tapsDone = 0;
+  private tapsRequired = 5;
+  private isHolding = false;
+  private holdAccumulated = 0;
+  private holdTargetSeconds = 2.2;
+  private progress = 0;
+
+  private outcome: OutcomeKind = 'none';
+  private outcomeQuip = '';
+  private summary: RunSummary | null = null;
+  private quipCounter = 0;
+
+  private readonly rng: () => number;
+  private readonly onSaveBest?: (bestScore: number, bestRounds: number) => void;
+  private pendingTriggers: PhysicsTrigger[] = [];
+
+  constructor(options: EngineOptions = {}) {
+    this.maxLives = options.maxLives ?? 3;
+    this.lives = this.maxLives;
+    this.wineInterval = options.wineInterval ?? 3;
+    this.bestScore = options.initialBestScore ?? 0;
+    this.bestRounds = options.initialBestRounds ?? 0;
+    this.rng = options.rng ?? Math.random;
+    this.onSaveBest = options.onSaveBest;
+  }
+
+  public getPhase(): GamePhase {
+    return this.phase;
+  }
+
+  public startNewRun(): PhysicsTrigger[] {
+    this.phase = 'playing';
+    this.roundNumber = 0;
+    this.roundsCleared = 0;
+    this.score = 0;
+    this.streak = 0;
+    this.maxStreak = 0;
+    this.lives = this.maxLives;
+    this.speedMultiplier = 1.0;
+    this.speedTier = 1;
+    this.levelName = getSpeedTierConfig(0).levelName;
+    this.speedBanner = null;
+    this.speedBannerTimer = 0;
+
+    this.wineCups = 0;
+    this.tipsyRemaining = 0;
+    this.tipsyDuration = TIPSY_BASE_DURATION;
+    this.tipsyBanner = null;
+    this.tipsyShiftX = 0;
+    this.tipsyShiftY = 0;
+    this.tipsyShuffleTimer = 0;
+
+    this.lastScenarioId = null;
+    this.summary = null;
+    this.outcome = 'none';
+    this.outcomeQuip = '';
+    this.isHolding = false;
+    this.pendingTriggers = [{ type: 'game-reset' }];
+
+    this.beginNextRound();
+    return this.flushTriggers();
+  }
+
+  public returnToTitle(): PhysicsTrigger[] {
+    this.phase = 'title';
+    this.currentScenario = null;
+    this.isHolding = false;
+    this.outcome = 'none';
+    this.outcomeQuip = '';
+    this.speedBanner = null;
+    this.tipsyRemaining = 0;
+    this.tipsyBanner = null;
+    this.tipsyShiftX = 0;
+    this.tipsyShiftY = 0;
+    this.summary = null;
+    this.pendingTriggers.push({ type: 'game-reset' });
+    return this.flushTriggers();
+  }
+
+  public pause(): void {
+    if (this.phase === 'playing') {
+      this.phase = 'paused';
+      this.isHolding = false;
+    }
+  }
+
+  public resume(): void {
+    if (this.phase === 'paused') {
+      this.phase = 'playing';
+    }
+  }
+
+  public handleInput(event: PlayerInputEvent): PhysicsTrigger[] {
+    if (this.phase !== 'playing' || !this.currentScenario) {
+      return [];
+    }
+
+    if (event.type === 'hold-end') {
+      this.isHolding = false;
+      if (this.roundPhase === 'active' && this.currentScenario.mechanic === 'hold') {
+        this.pendingTriggers.push({
+          type: 'hold-state',
+          scenarioId: this.currentScenario.id,
+          holding: false,
+          progress: this.progress,
+        });
+      }
+      return this.flushTriggers();
+    }
+
+    if (this.roundPhase === 'intro') {
+      this.roundPhase = 'active';
+      this.phaseTimer = 0;
+    }
+
+    if (this.roundPhase !== 'active') {
+      return [];
+    }
+
+    const scenario = this.currentScenario;
+
+    if (scenario.mechanic === 'swipe-left') {
+      if (event.type === 'swipe-left') {
+        this.progress = 1;
+        this.resolveRoundWin();
+      } else if (event.type === 'swipe-right') {
+        this.resolveRoundFail('wrong-input');
+      }
+    } else if (scenario.mechanic === 'swipe-right') {
+      if (event.type === 'swipe-right') {
+        this.progress = 1;
+        this.resolveRoundWin();
+      } else if (event.type === 'swipe-left') {
+        this.resolveRoundFail('wrong-input');
+      }
+    } else if (scenario.mechanic === 'tap-rapid') {
+      if (event.type === 'tap') {
+        this.tapsDone += 1;
+        this.progress = Math.min(1, this.tapsDone / this.tapsRequired);
+        this.pendingTriggers.push({
+          type: 'tap-progress',
+          scenarioId: scenario.id,
+          progress: this.progress,
+        });
+        if (this.tapsDone >= this.tapsRequired) {
+          this.resolveRoundWin();
+        }
+      }
+    } else if (scenario.mechanic === 'hold') {
+      if (event.type === 'hold-start') {
+        this.isHolding = true;
+        this.pendingTriggers.push({
+          type: 'hold-state',
+          scenarioId: scenario.id,
+          holding: true,
+          progress: this.progress,
+        });
+      }
+    }
+
+    return this.flushTriggers();
+  }
+
+  public step(rawDt: number): PhysicsTrigger[] {
+    if (this.phase !== 'playing') {
+      return [];
+    }
+
+    // Clamp only tab-switch stalls; keep real-time pacing accurate even at ~10fps software WebGL
+    const dt = Math.min(Math.max(rawDt, 0), 0.25);
+
+    if (this.speedBannerTimer > 0) {
+      this.speedBannerTimer = Math.max(0, this.speedBannerTimer - dt);
+      if (this.speedBannerTimer === 0) {
+        this.speedBanner = null;
+      }
+    }
+
+    // Tick down Grandma's wine tipsy blur & moving controls effect
+    if (this.tipsyRemaining > 0) {
+      this.tipsyRemaining = Math.max(0, this.tipsyRemaining - dt);
+      this.tipsyShuffleTimer -= dt;
+      if (this.tipsyShuffleTimer <= 0 && this.tipsyRemaining > 0.35) {
+        this.tipsyShuffleTimer = 1.35;
+        this.pickTipsyButtonOffset();
+      }
+      if (this.tipsyRemaining === 0) {
+        this.tipsyBanner = null;
+        this.tipsyShiftX = 0;
+        this.tipsyShiftY = 0;
+      }
+    }
+
+    if (this.roundPhase === 'intro') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.roundPhase = 'active';
+      }
+      return this.flushTriggers();
+    }
+
+    if (this.roundPhase === 'active' && this.currentScenario) {
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+
+      if (this.currentScenario.mechanic === 'hold') {
+        if (this.isHolding) {
+          this.holdAccumulated = Math.min(
+            this.holdTargetSeconds,
+            this.holdAccumulated + dt,
+          );
+        } else {
+          this.holdAccumulated = Math.max(0, this.holdAccumulated - dt * 0.45);
+        }
+
+        this.progress = Math.min(1, this.holdAccumulated / this.holdTargetSeconds);
+        this.pendingTriggers.push({
+          type: 'hold-state',
+          scenarioId: this.currentScenario.id,
+          holding: this.isHolding,
+          progress: this.progress,
+        });
+
+        if (this.holdAccumulated >= this.holdTargetSeconds) {
+          this.resolveRoundWin();
+          return this.flushTriggers();
+        }
+      }
+
+      if (this.timeRemaining <= 0) {
+        this.resolveRoundFail('timeout');
+      }
+
+      return this.flushTriggers();
+    }
+
+    if (this.roundPhase === 'resolved') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        if (this.lives <= 0) {
+          this.enterGameOver();
+        } else {
+          this.beginNextRound();
+        }
+      }
+    }
+
+    return this.flushTriggers();
+  }
+
+  public getSnapshot(): HudSnapshot {
+    return {
+      phase: this.phase,
+      roundPhase: this.roundPhase,
+      roundNumber: this.roundNumber,
+      roundsCleared: this.roundsCleared,
+      score: Math.round(this.score),
+      bestScore: Math.round(this.bestScore),
+      streak: this.streak,
+      maxStreak: this.maxStreak,
+      lives: this.lives,
+      maxLives: this.maxLives,
+      speedMultiplier: this.speedMultiplier,
+      speedTier: this.speedTier,
+      levelName: this.levelName,
+      speedBanner: this.speedBanner,
+      wineCups: this.wineCups,
+      tipsyRemaining: this.tipsyRemaining,
+      tipsyDuration: this.tipsyDuration,
+      tipsyBanner: this.tipsyBanner,
+      tipsyShiftX: this.tipsyShiftX,
+      tipsyShiftY: this.tipsyShiftY,
+      scenario: this.currentScenario,
+      progress: this.progress,
+      isHolding: this.isHolding,
+      tapsDone: this.tapsDone,
+      tapsRequired: this.tapsRequired,
+      outcome: this.outcome,
+      outcomeQuip: this.outcomeQuip,
+      timeRemaining: this.timeRemaining,
+      roundDuration: this.roundDuration,
+      summary: this.summary,
+    };
+  }
+
+  private pickNextScenario(): ScenarioDefinition {
+    const idx = this.roundNumber;
+    if (idx < OPENING_SCENARIO_ORDER.length) {
+      return SCENARIOS[OPENING_SCENARIO_ORDER[idx]];
+    }
+
+    // Unlock progressively harder/funnier scenarios by level tier
+    const unlocked = ALL_SCENARIO_IDS.filter((id) => {
+      const def = SCENARIOS[id];
+      return (def.minLevel ?? 1) <= this.speedTier && id !== this.lastScenarioId;
+    });
+    const pool = unlocked.length > 0 ? unlocked : ALL_SCENARIO_IDS.filter((id) => id !== this.lastScenarioId);
+    const chosenId = pool[Math.floor(this.rng() * pool.length)] ?? pool[0];
+    return SCENARIOS[chosenId];
+  }
+
+  private pickTipsyButtonOffset(): void {
+    // Pick a noticeable but on-screen-safe offset (-1..1) so buttons playfully dodge the dizzy player
+    const signX = this.tipsyShiftX >= 0 ? -1 : 1;
+    const magX = 0.55 + this.rng() * 0.45;
+    const magY = -0.35 - this.rng() * 0.65; // upward shift over lower table so it never leaves viewport
+    this.tipsyShiftX = signX * magX;
+    this.tipsyShiftY = magY;
+  }
+
+  private triggerGrandmaWine(): void {
+    this.wineCups += 1;
+    const duration = Math.min(7.0, TIPSY_BASE_DURATION + (this.wineCups - 1) * 0.65);
+    this.tipsyDuration = duration;
+    this.tipsyRemaining = duration;
+    this.tipsyShuffleTimer = 1.25;
+    const quip = GRANDMA_WINE_QUIPS[(this.wineCups - 1) % GRANDMA_WINE_QUIPS.length];
+    this.tipsyBanner = quip;
+    this.pickTipsyButtonOffset();
+
+    this.pendingTriggers.push({
+      type: 'grandma-wine',
+      wineCount: this.wineCups,
+      duration,
+      quip,
+    });
+  }
+
+  private beginNextRound(): void {
+    const scenario = this.pickNextScenario();
+    this.roundNumber += 1;
+    this.currentScenario = scenario;
+    this.lastScenarioId = scenario.id;
+
+    const scaledDuration = Math.max(
+      MIN_ROUND_DURATION,
+      scenario.baseDuration / this.speedMultiplier,
+    );
+    this.roundDuration = scaledDuration;
+    this.timeRemaining = scaledDuration;
+    this.roundPhase = 'intro';
+    this.phaseTimer = Math.max(0.18, INTRO_DELAY / this.speedMultiplier);
+
+    this.tapsDone = 0;
+    const extraTaps = this.speedTier >= 4 ? 2 : this.speedTier >= 2 ? 1 : 0;
+    this.tapsRequired = (scenario.requiredTaps ?? 5) + extraTaps;
+
+    this.isHolding = false;
+    this.holdAccumulated = 0;
+    this.holdTargetSeconds = Math.max(
+      1.1,
+      scaledDuration * (scenario.holdTargetRatio ?? 0.56),
+    );
+    this.progress = 0;
+    this.outcome = 'none';
+    this.outcomeQuip = '';
+
+    // If still tipsy entering a new round, shift buttons to a fresh spot!
+    if (this.tipsyRemaining > 0.35) {
+      this.pickTipsyButtonOffset();
+    }
+
+    this.pendingTriggers.push({
+      type: 'round-start',
+      scenarioId: scenario.id,
+      speedMultiplier: this.speedMultiplier,
+    });
+  }
+
+  private resolveRoundWin(): void {
+    if (!this.currentScenario || this.roundPhase === 'resolved') return;
+
+    this.roundsCleared += 1;
+    this.streak += 1;
+    if (this.streak > this.maxStreak) {
+      this.maxStreak = this.streak;
+    }
+
+    const speedRatio = this.roundDuration > 0 ? this.timeRemaining / this.roundDuration : 0;
+    const basePoints = 100;
+    const reflexBonus = Math.round(speedRatio * 60);
+    const streakBonus = Math.min(140, (this.streak - 1) * 20);
+    const tierBonus = (this.speedTier - 1) * 30;
+    const tipsyBonus = this.tipsyRemaining > 0 ? 40 : 0; // Bonus for surviving while dizzy!
+    this.score += basePoints + reflexBonus + streakBonus + tierBonus + tipsyBonus;
+
+    this.outcome = 'win';
+    this.outcomeQuip = this.pickQuip(this.currentScenario.winQuips);
+    this.roundPhase = 'resolved';
+    this.phaseTimer = Math.max(0.72, RESOLVED_DELAY / Math.sqrt(this.speedMultiplier));
+    this.isHolding = false;
+
+    this.pendingTriggers.push({
+      type: 'round-win',
+      scenarioId: this.currentScenario.id,
+      streak: this.streak,
+    });
+
+    // Check difficulty level / tempo escalation
+    const nextTier = getSpeedTierConfig(this.roundsCleared);
+    if (nextTier.tier > this.speedTier) {
+      this.speedTier = nextTier.tier;
+      this.speedMultiplier = nextTier.multiplier;
+      this.levelName = nextTier.levelName;
+      this.speedBanner = nextTier.banner;
+      this.speedBannerTimer = SPEED_BANNER_DURATION;
+      this.pendingTriggers.push({
+        type: 'speed-up',
+        tier: nextTier.tier,
+        label: nextTier.banner,
+        levelName: nextTier.levelName,
+      });
+    }
+
+    // Grandma refills your wine every `wineInterval` cleared rounds!
+    if (this.wineInterval > 0 && this.roundsCleared % this.wineInterval === 0) {
+      this.triggerGrandmaWine();
+    }
+  }
+
+  private resolveRoundFail(reason: 'timeout' | 'wrong-input'): void {
+    if (!this.currentScenario || this.roundPhase === 'resolved') return;
+
+    this.lives = Math.max(0, this.lives - 1);
+    this.streak = 0;
+    this.outcome = 'fail';
+    this.outcomeQuip = this.pickQuip(this.currentScenario.failQuips);
+    this.roundPhase = 'resolved';
+    this.phaseTimer = this.lives <= 0 ? 0.65 : 1.05;
+    this.isHolding = false;
+
+    this.pendingTriggers.push({
+      type: 'round-fail',
+      scenarioId: this.currentScenario.id,
+      reason,
+    });
+  }
+
+  private enterGameOver(): void {
+    this.phase = 'gameover';
+    this.tipsyRemaining = 0;
+    this.tipsyBanner = null;
+    this.tipsyShiftX = 0;
+    this.tipsyShiftY = 0;
+
+    const finalScore = Math.round(this.score);
+    const isNewRecord = finalScore > this.bestScore && finalScore > 0;
+
+    if (finalScore > this.bestScore) {
+      this.bestScore = finalScore;
+    }
+    if (this.roundsCleared > this.bestRounds) {
+      this.bestRounds = this.roundsCleared;
+    }
+
+    this.onSaveBest?.(this.bestScore, this.bestRounds);
+
+    const rank = getSurvivalRank(this.roundsCleared);
+    this.summary = {
+      score: finalScore,
+      bestScore: this.bestScore,
+      roundsCleared: this.roundsCleared,
+      bestRounds: this.bestRounds,
+      maxStreak: this.maxStreak,
+      speedTier: this.speedTier,
+      levelName: this.levelName,
+      wineCups: this.wineCups,
+      rankTitle: rank.title,
+      rankSubtitle: rank.subtitle,
+      isNewRecord,
+    };
+  }
+
+  private pickQuip(list: string[]): string {
+    this.quipCounter += 1;
+    return list[this.quipCounter % list.length];
+  }
+
+  private flushTriggers(): PhysicsTrigger[] {
+    if (this.pendingTriggers.length === 0) return [];
+    const copy = this.pendingTriggers;
+    this.pendingTriggers = [];
+    return copy;
+  }
+}
