@@ -136,8 +136,12 @@ export function generateInstagramScoreCardDataUrl(summary: RunSummary): string {
   ctx.fillText('¿Aguantas más que yo al cuñado y a la abuela?', 540, 1185);
 
   ctx.fillStyle = 'rgba(235, 208, 145, 0.75)';
-  ctx.font = '600 22px sans-serif';
-  ctx.fillText('Creado por Alberto Arce · Betatester: Mario Arce', 540, 1248);
+  ctx.font = '600 20px sans-serif';
+  ctx.fillText(
+    'Project Mánager: Mario Arce · Asesor: Alberto · Agentes de Antigravity',
+    540,
+    1248,
+  );
 
   return canvas.toDataURL('image/png');
 }

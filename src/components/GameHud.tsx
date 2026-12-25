@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 import {
   ArrowLeftSvg,
@@ -15,10 +14,8 @@ import {
 interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
-  isFullscreen: boolean;
   timerBarRef: React.RefObject<HTMLDivElement | null>;
   onToggleMute: () => void;
-  onToggleFullscreen: () => void;
   onPause: () => void;
   onRestart: () => void;
   onDirectSwipeLeft: () => void;
@@ -182,10 +179,8 @@ const SwipeTrack: React.FC<SwipeTrackProps> = ({
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
   muted,
-  isFullscreen,
   timerBarRef,
   onToggleMute,
-  onToggleFullscreen,
   onPause,
   onRestart,
   onDirectSwipeLeft,
@@ -388,21 +383,6 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Top-Right Utility Controls (compact clickable square SVG buttons) */}
         <div className="order-2 sm:order-3 pointer-events-auto flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="toggle-fullscreen-btn"
-            aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-            title="Pantalla completa (F)"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleFullscreen();
-            }}
-            className="w-10 h-10 rounded-lg flex items-center justify-center text-[#f7e7c8] border border-[#d8b15e]/45 hover:border-[#f0ca72] hover:bg-[#3a1820] transition-colors cursor-pointer"
-            style={{ backgroundColor: 'rgba(28, 12, 16, 0.9)' }}
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
           <button
             type="button"
             tabIndex={-1}

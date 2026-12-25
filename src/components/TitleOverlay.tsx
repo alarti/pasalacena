@@ -81,7 +81,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
           Arrastra ←/→ · Pulsa rápido · Mantén · Teclas A / D / Espacio · P Pausa
         </p>
         <p className="text-[11px] text-[#dfcaa9] hud-stroke-sm text-center">
-          Creado por Alberto Arce · Betatester: Mario Arce
+          Project Mánager: Mario Arce · Asesor: Alberto · Un ejército de agentes de Antigravity
         </p>
       </div>
 
@@ -110,15 +110,21 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
             <div className="mt-4 space-y-3 border-y border-[#deb660]/25 py-4 text-sm">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="text-[#d7bc95]">Idea y Dirección</span>
-                <span className="font-bold text-[#f4c96b]">Alberto Arce</span>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="text-[#d7bc95]">Betatester Oficial</span>
+                <span className="text-[#d7bc95]">Project Mánager</span>
                 <span className="font-bold text-[#f4c96b]">Mario Arce</span>
               </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-[#d7bc95]">Asesor</span>
+                <span className="font-bold text-[#f4c96b]">Alberto</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-[#d7bc95]">Desarrollo</span>
+                <span className="font-bold text-[#f4c96b] text-right">
+                  Un ejército de agentes de Antigravity
+                </span>
+              </div>
               <p className="pt-1 text-xs text-[#e1cbb0] leading-relaxed">
-                Probado con rigor científico entre polvorones, copas de Rioja de la abuela y debates sobre inteligencia artificial en Nochebuena.
+                Forjado entre polvorones, copas de Rioja de la abuela, controles de alcoholemia y debates sobre inteligencia artificial en Nochebuena.
               </p>
             </div>
 

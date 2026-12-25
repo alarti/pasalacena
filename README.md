@@ -25,5 +25,6 @@ npm run dev
 
 ## Créditos
 
-- **Idea y Dirección**: Alberto Arce
-- **Betatester Oficial**: Mario Arce
+- **Project Mánager**: Mario Arce
+- **Asesor**: Alberto
+- **Desarrollo**: Un ejército de agentes de Antigravity

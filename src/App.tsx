@@ -11,61 +11,6 @@ import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent } from './game/types
 const STORAGE_BEST_SCORE_KEY = 'sobremesa_best_score_v1';
 const STORAGE_BEST_ROUNDS_KEY = 'sobremesa_best_rounds_v1';
 
-interface FullscreenElementWithWebkit extends HTMLElement {
-  webkitRequestFullscreen?: () => Promise<void> | void;
-}
-
-interface FullscreenDocumentWithWebkit extends Document {
-  webkitFullscreenElement?: Element | null;
-  webkitExitFullscreen?: () => Promise<void> | void;
-}
-
-function isDocumentFullscreen(): boolean {
-  if (typeof document === 'undefined') return false;
-  const doc = document as FullscreenDocumentWithWebkit;
-  return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
-}
-
-function requestAppFullscreen(): void {
-  if (typeof document === 'undefined' || isDocumentFullscreen()) return;
-  const el = document.documentElement as FullscreenElementWithWebkit;
-  try {
-    if (typeof el.requestFullscreen === 'function') {
-      const res = el.requestFullscreen();
-      if (res && typeof res.catch === 'function') {
-        res.catch(() => {});
-      }
-    } else if (typeof el.webkitRequestFullscreen === 'function') {
-      const res = el.webkitRequestFullscreen();
-      if (res && typeof res.catch === 'function') {
-        res.catch(() => {});
-      }
-    }
-  } catch {
-    // Ignore if browser or iframe blocks fullscreen
-  }
-}
-
-function exitAppFullscreen(): void {
-  if (typeof document === 'undefined' || !isDocumentFullscreen()) return;
-  const doc = document as FullscreenDocumentWithWebkit;
-  try {
-    if (typeof doc.exitFullscreen === 'function') {
-      const res = doc.exitFullscreen();
-      if (res && typeof res.catch === 'function') {
-        res.catch(() => {});
-      }
-    } else if (typeof doc.webkitExitFullscreen === 'function') {
-      const res = doc.webkitExitFullscreen();
-      if (res && typeof res.catch === 'function') {
-        res.catch(() => {});
-      }
-    }
-  } catch {
-    // Ignore fullscreen exit errors
-  }
-}
-
 function readStoredInt(key: string): number {
   try {
     const raw = window.localStorage.getItem(key);
@@ -102,7 +47,6 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(() => engineRef.current!.getSnapshot());
   const [muted, setMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isDocumentFullscreen());
   const [webglError, setWebglError] = useState(false);
 
   // Track last integer countdown tick for urgency audio & throttled HUD sync
@@ -199,7 +143,6 @@ export default function App() {
   );
 
   const handleStart = useCallback(() => {
-    requestAppFullscreen();
     audioRef.current?.unlock();
     audioRef.current?.playGlassClink(1.0);
     holdKeyDownRef.current = false;
@@ -237,27 +180,6 @@ export default function App() {
     if (!audioRef.current) return;
     const nextMuted = audioRef.current.toggleMute();
     setMuted(nextMuted);
-  }, []);
-
-  const handleToggleFullscreen = useCallback(() => {
-    if (isDocumentFullscreen()) {
-      exitAppFullscreen();
-    } else {
-      requestAppFullscreen();
-    }
-  }, []);
-
-  useEffect(() => {
-    const syncFullscreen = () => {
-      setIsFullscreen(isDocumentFullscreen());
-      window.dispatchEvent(new Event('resize'));
-    };
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    document.addEventListener('webkitfullscreenchange', syncFullscreen);
-    return () => {
-      document.removeEventListener('fullscreenchange', syncFullscreen);
-      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
-    };
   }, []);
 
   // Mount Three.js + Cannon-es scene once inside isolated ref container
@@ -346,11 +268,6 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'KeyF') {
-        handleToggleFullscreen();
-        return;
-      }
-
       if (phase === 'title') {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
@@ -434,7 +351,7 @@ export default function App() {
       window.removeEventListener('blur', releaseAllInputs);
       document.removeEventListener('visibilitychange', releaseAllInputs);
     };
-  }, [dispatchInput, handlePause, handleResume, handleStart, handleToggleFullscreen, handleToggleMute]);
+  }, [dispatchInput, handlePause, handleResume, handleStart, handleToggleMute]);
 
   // Direct canvas pointer/touch gesture recognizer (swipe left/right, rapid tap, press-and-hold)
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -537,10 +454,8 @@ export default function App() {
         <GameHud
           hud={hud}
           muted={muted}
-          isFullscreen={isFullscreen}
           timerBarRef={timerBarRef}
           onToggleMute={handleToggleMute}
-          onToggleFullscreen={handleToggleFullscreen}
           onPause={handlePause}
           onRestart={handleStart}
           onDirectSwipeLeft={() => dispatchInput({ type: 'swipe-left' })}

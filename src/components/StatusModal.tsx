@@ -277,7 +277,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
             </div>
 
             <p className="mt-3 text-center text-[11px] text-[#cfa97d]">
-              Créditos: Alberto Arce · Betatester: Mario Arce
+              Project Mánager: Mario Arce · Asesor: Alberto · Un ejército de agentes de Antigravity
             </p>
           </>
         )}

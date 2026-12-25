@@ -59,7 +59,7 @@ export const PWAInstallButton: React.FC = () => {
                 id="ios-pwa-modal-title"
                 className="mt-1 font-display text-xl font-extrabold text-[#fdf6ea]"
               >
-                Juega a pantalla completa
+                Juega como app instalada
               </h3>
               <ol className="mt-3 space-y-2 text-sm text-[#e6d0b1] list-decimal list-inside">
                 <li>
@@ -69,7 +69,7 @@ export const PWAInstallButton: React.FC = () => {
                   Desliza hacia abajo y elige <strong>Añadir a pantalla de inicio</strong>.
                 </li>
                 <li>
-                  Abre <strong>Sobremesa</strong> desde tu pantalla de inicio sin barras del navegador.
+                  Abre <strong>Sobremesa</strong> directamente desde tu pantalla de inicio.
                 </li>
               </ol>
               <button
