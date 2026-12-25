@@ -34,6 +34,10 @@ export interface SurpriseVisitRig {
   wifeHead: THREE.Group;
   wifeLeftArm: THREE.Group;
   wifeRightArm: THREE.Group;
+  policeOfficerGroup: THREE.Group;
+  policeOfficerHead: THREE.Group;
+  policeOfficerArm: THREE.Group;
+  policeFlashlightBeam: THREE.Mesh;
 }
 
 export interface RoadTripRig {
@@ -1215,6 +1219,199 @@ export function buildSurpriseVisitVignette(textures: TableTextureSet): SurpriseV
   const wifeRightArm = buildWifeArm(1);
   wifeGroup.add(wifeLeftArm, wifeRightArm);
 
+  // 5. 3D Agente de Policía (navy-blue Spanish police uniform, checkered cap, badge, radio, ticket pad & flashlight!)
+  const policeOfficerGroup = new THREE.Group();
+  policeOfficerGroup.position.set(1.52, -0.02, -1.56);
+  policeOfficerGroup.rotation.y = -0.42;
+  policeOfficerGroup.visible = false;
+  root.add(policeOfficerGroup);
+
+  const policeNavyMat = new THREE.MeshStandardMaterial({ color: 0x102247, roughness: 0.45, metalness: 0.15 });
+  const policeStripeMat = new THREE.MeshStandardMaterial({
+    color: 0x2563eb,
+    roughness: 0.32,
+    emissive: 0x0b1f54,
+    emissiveIntensity: 0.35,
+  });
+  const policeSkinMat = new THREE.MeshStandardMaterial({ color: 0xe6bb98, roughness: 0.6 });
+  const policeSilverMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.25, metalness: 0.8 });
+  const policeVisorMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.14, metalness: 0.55 });
+
+  // Procedural blue-and-white checkered damero band texture for authentic Spanish police cap!
+  const dameroCanvas = document.createElement('canvas');
+  dameroCanvas.width = 256;
+  dameroCanvas.height = 32;
+  const dCtx = dameroCanvas.getContext('2d')!;
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 16; col++) {
+      dCtx.fillStyle = (row + col) % 2 === 0 ? '#f8fafc' : '#1d4ed8';
+      dCtx.fillRect(col * 16, row * 16, 16, 16);
+    }
+  }
+  const dameroTex = new THREE.CanvasTexture(dameroCanvas);
+  dameroTex.colorSpace = THREE.SRGBColorSpace;
+  const dameroMat = new THREE.MeshBasicMaterial({ map: dameroTex });
+
+  // Uniform torso + bright blue chest stripe + silver epaulettes + duty belt + gold badge
+  const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.33, 0.58, 18), policeNavyMat);
+  pTorso.position.y = 0.26;
+  pTorso.scale.set(1.16, 1, 0.78);
+  pTorso.castShadow = true;
+  policeOfficerGroup.add(pTorso);
+
+  const pChestBand = new THREE.Mesh(new THREE.CylinderGeometry(0.292, 0.298, 0.09, 18), policeStripeMat);
+  pChestBand.position.y = 0.38;
+  pChestBand.scale.set(1.16, 1, 0.78);
+  policeOfficerGroup.add(pChestBand);
+
+  const pShoulders = new THREE.Mesh(
+    new THREE.SphereGeometry(0.295, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    policeNavyMat,
+  );
+  pShoulders.position.y = 0.54;
+  pShoulders.scale.set(1.18, 0.48, 0.78);
+  policeOfficerGroup.add(pShoulders);
+
+  // Silver epaulettes + gold police shield badge + clipped walkie-talkie radio
+  [-0.25, 0.25].forEach((ex) => {
+    const ep = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.065), policeSilverMat);
+    ep.position.set(ex, 0.62, 0.02);
+    policeOfficerGroup.add(ep);
+  });
+
+  const pBadge = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), brassMat);
+  pBadge.scale.set(1, 1.25, 0.38);
+  pBadge.position.set(-0.12, 0.45, 0.245);
+  policeOfficerGroup.add(pBadge);
+
+  const pRadio = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.045), policeVisorMat);
+  pRadio.position.set(0.18, 0.47, 0.23);
+  policeOfficerGroup.add(pRadio);
+  const pAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 6), policeVisorMat);
+  pAntenna.position.set(0.195, 0.58, 0.23);
+  policeOfficerGroup.add(pAntenna);
+
+  const pBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.075, 18), policeVisorMat);
+  pBelt.position.y = 0.04;
+  pBelt.scale.set(1.14, 1, 0.78);
+  policeOfficerGroup.add(pBelt);
+  const pBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.07, 0.04), policeSilverMat);
+  pBuckle.position.set(0, 0.04, 0.26);
+  policeOfficerGroup.add(pBuckle);
+
+  // Police Officer Head + Peaked Police Cap with Checkered Band!
+  const policeOfficerHead = new THREE.Group();
+  policeOfficerHead.position.set(0, 0.88, 0.02);
+  policeOfficerGroup.add(policeOfficerHead);
+
+  const pNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.16, 12), policeSkinMat);
+  pNeck.position.y = -0.14;
+  policeOfficerHead.add(pNeck);
+
+  const pHeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.225, 18, 16), policeSkinMat);
+  pHeadMesh.scale.set(0.92, 1.04, 0.96);
+  pHeadMesh.castShadow = true;
+  policeOfficerHead.add(pHeadMesh);
+
+  // Stern eyes + aviators-style brows + mustache
+  const pEyeL = new THREE.Mesh(gfEyeGeo, darkMat);
+  pEyeL.position.set(-0.072, 0.03, 0.2);
+  policeOfficerHead.add(pEyeL);
+  const pEyeR = new THREE.Mesh(gfEyeGeo, darkMat);
+  pEyeR.position.set(0.072, 0.03, 0.2);
+  policeOfficerHead.add(pEyeR);
+
+  const pBrowL = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.02, 0.02), darkMat);
+  pBrowL.position.set(-0.072, 0.088, 0.205);
+  pBrowL.rotation.z = -0.16;
+  policeOfficerHead.add(pBrowL);
+  const pBrowR = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.02, 0.02), darkMat);
+  pBrowR.position.set(0.072, 0.088, 0.205);
+  pBrowR.rotation.z = 0.16;
+  policeOfficerHead.add(pBrowR);
+
+  const pMouth = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.025), darkMat);
+  pMouth.position.set(0, -0.068, 0.208);
+  policeOfficerHead.add(pMouth);
+
+  // Classic Spanish Peaked Police Cap (Gorra de Plato)
+  const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.215, 0.13, 18), policeNavyMat);
+  capCrown.position.set(0, 0.21, -0.01);
+  policeOfficerHead.add(capCrown);
+
+  const capDamero = new THREE.Mesh(new THREE.CylinderGeometry(0.224, 0.224, 0.055, 18), dameroMat);
+  capDamero.position.set(0, 0.145, 0);
+  policeOfficerHead.add(capDamero);
+
+  const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.022, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84), policeVisorMat);
+  capVisor.position.set(0, 0.115, 0.09);
+  capVisor.rotation.x = 0.18;
+  policeOfficerHead.add(capVisor);
+
+  const capEmblem = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), brassMat);
+  capEmblem.position.set(0, 0.21, 0.225);
+  policeOfficerHead.add(capEmblem);
+
+  // Left arm holding ticket pad (Libreta de Multas!)
+  const pLeftArm = new THREE.Group();
+  pLeftArm.position.set(0.32, 0.48, 0.06);
+  policeOfficerGroup.add(pLeftArm);
+  const pLeftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.4, 10), policeNavyMat);
+  pLeftSleeve.rotation.x = Math.PI * 0.38;
+  pLeftSleeve.position.set(0, -0.04, 0.18);
+  pLeftArm.add(pLeftSleeve);
+  const pLeftHand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), policeSkinMat);
+  pLeftHand.position.set(0, -0.08, 0.36);
+  pLeftArm.add(pLeftHand);
+  const ticketPad = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.19, 0.025),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 }),
+  );
+  ticketPad.position.set(-0.02, -0.02, 0.42);
+  ticketPad.rotation.x = -0.35;
+  pLeftArm.add(ticketPad);
+
+  // Animated Right Arm shining a police flashlight across the Christmas table!
+  const policeOfficerArm = new THREE.Group();
+  policeOfficerArm.position.set(-0.33, 0.5, 0.08);
+  policeOfficerGroup.add(policeOfficerArm);
+
+  const pRightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.42, 10), policeNavyMat);
+  pRightSleeve.rotation.x = Math.PI * 0.45;
+  pRightSleeve.position.set(0, -0.02, 0.2);
+  policeOfficerArm.add(pRightSleeve);
+
+  const pRightHand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), policeSkinMat);
+  pRightHand.position.set(0, -0.02, 0.42);
+  policeOfficerArm.add(pRightHand);
+
+  const flashlightBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.24, 10), policeVisorMat);
+  flashlightBody.rotation.x = Math.PI / 2;
+  flashlightBody.position.set(0, -0.01, 0.52);
+  policeOfficerArm.add(flashlightBody);
+
+  const flashlightLens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.03, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfffbeb }),
+  );
+  flashlightLens.position.set(0, -0.01, 0.642);
+  policeOfficerArm.add(flashlightLens);
+
+  const policeFlashlightBeam = new THREE.Mesh(
+    new THREE.ConeGeometry(0.32, 1.35, 14, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xfef3c7,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  policeFlashlightBeam.rotation.x = -Math.PI / 2;
+  policeFlashlightBeam.position.set(0, -0.01, 1.32);
+  policeOfficerArm.add(policeFlashlightBeam);
+
   return {
     root,
     doorPivot,
@@ -1229,6 +1426,10 @@ export function buildSurpriseVisitVignette(textures: TableTextureSet): SurpriseV
     wifeHead,
     wifeLeftArm,
     wifeRightArm,
+    policeOfficerGroup,
+    policeOfficerHead,
+    policeOfficerArm,
+    policeFlashlightBeam,
   };
 }
 
@@ -1836,9 +2037,9 @@ export function buildRoadTripVignette(): RoadTripRig {
   mouthpiece.position.set(0, 0.11, 0.14);
   breathalyzerGroup.add(mouthpiece);
 
-  // 5. Foreground Car Cabin Interior (Dashboard + Speedometer + Steering Wheel + Grandma's Croquetas Tupper!)
+  // 5. Foreground Car Cabin Interior (Sleeker lowered dashboard so full 3D Guardia Civil officer is 100% visible!)
   const cabinGroup = new THREE.Group();
-  cabinGroup.position.set(0, 0.26, 1.16);
+  cabinGroup.position.set(0, -0.04, 1.18);
   root.add(cabinGroup);
 
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.72, metalness: 0.12 });
@@ -1846,54 +2047,54 @@ export function buildRoadTripVignette(): RoadTripRig {
   dash.position.set(0, 0.44, 0);
   cabinGroup.add(dash);
 
-  // Hood cowling & illuminated speedometer / RPM cluster
-  const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.26), dashMat);
-  clusterHood.position.set(-0.46, 0.78, 0.14);
+  // Sleek low-profile speedometer / RPM cluster shifted slightly left to open the windshield center-left
+  const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.26), dashMat);
+  clusterHood.position.set(-0.64, 0.74, 0.14);
   cabinGroup.add(clusterHood);
 
   const dialGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.58, 0.18),
+    new THREE.PlaneGeometry(0.54, 0.16),
     new THREE.MeshBasicMaterial({ map: makeDashGaugesTex() }),
   );
-  dialGlow.position.set(-0.46, 0.78, 0.28);
+  dialGlow.position.set(-0.64, 0.74, 0.28);
   cabinGroup.add(dialGlow);
 
   // Left & Right windshield A-pillars framing the driver POV
-  const pillarGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
+  const pillarGeo = new THREE.BoxGeometry(0.12, 1.65, 0.12);
   const leftPillar = new THREE.Mesh(pillarGeo, dashMat);
-  leftPillar.position.set(-1.32, 1.34, 0.04);
+  leftPillar.position.set(-1.38, 1.48, 0.04);
   leftPillar.rotation.z = -0.14;
   cabinGroup.add(leftPillar);
   const rightPillar = new THREE.Mesh(pillarGeo, dashMat);
-  rightPillar.position.set(1.32, 1.34, 0.04);
+  rightPillar.position.set(1.38, 1.48, 0.04);
   rightPillar.rotation.z = 0.14;
   cabinGroup.add(rightPillar);
 
-  // Animated 3D Steering Wheel (framed cleanly in bottom-left)
+  // Animated 3D Steering Wheel (tucked cleanly in bottom-left leaving officer fully clear!)
   const steeringWheel = new THREE.Group();
-  steeringWheel.position.set(-0.46, 0.78, 0.4);
+  steeringWheel.position.set(-0.64, 0.74, 0.42);
   steeringWheel.rotation.x = -0.18;
   cabinGroup.add(steeringWheel);
 
   const wheelRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.28, 0.034, 12, 28),
+    new THREE.TorusGeometry(0.26, 0.032, 12, 28),
     new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.5 }),
   );
   steeringWheel.add(wheelRim);
 
-  const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.048, 16), dashMat);
+  const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.046, 16), dashMat);
   wheelHub.rotation.x = Math.PI / 2;
   steeringWheel.add(wheelHub);
 
-  const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.038, 0.025), dashMat);
+  const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.036, 0.025), dashMat);
   steeringWheel.add(spokeH);
-  const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.25, 0.025), dashMat);
-  spokeV.position.y = -0.13;
+  const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.23, 0.025), dashMat);
+  spokeV.position.y = -0.12;
   steeringWheel.add(spokeV);
 
   // Grandma's Clear Tupperware FILLED with Golden Croquetas perched on right dashboard!
   const tupperGroup = new THREE.Group();
-  tupperGroup.position.set(0.58, 0.72, 0.02);
+  tupperGroup.position.set(0.66, 0.72, 0.02);
   cabinGroup.add(tupperGroup);
 
   const tupperBox = new THREE.Mesh(

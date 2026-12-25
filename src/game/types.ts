@@ -9,6 +9,7 @@ export type ScenarioId =
   | 'polvoron'
   | 'vino'
   | 'novia_sobrino'
+  | 'policia'
   | 'cava'
   | 'turron'
   | 'villancico'
@@ -20,7 +21,7 @@ export type ScenarioId =
   | 'guardia_civil'
   | 'alcoholemia';
 
-export type CharacterId = 'cunado' | 'abuela' | 'tio' | 'mujer' | 'guardia' | 'mesa';
+export type CharacterId = 'cunado' | 'abuela' | 'tio' | 'mujer' | 'policia' | 'guardia' | 'mesa';
 
 export interface ScenarioDefinition {
   id: ScenarioId;

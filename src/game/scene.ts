@@ -664,6 +664,7 @@ export class SobremesaScene {
     this.surpriseVisit.girlfriendGroup.visible = false;
     this.surpriseVisit.nephewGroup.visible = false;
     this.surpriseVisit.wifeGroup.visible = false;
+    this.surpriseVisit.policeOfficerGroup.visible = false;
     this.surpriseVisit.doorPivot.rotation.y = 0;
     this.partyDoorLight.intensity = 0;
     this.roadOutcome = 'idle';
@@ -731,6 +732,9 @@ export class SobremesaScene {
       this.surpriseVisit.girlfriendGroup.visible = true;
       this.surpriseVisit.nephewGroup.visible = true;
       this.surpriseVisit.wifeGroup.visible = true;
+      this.surpriseVisit.policeOfficerGroup.visible = false;
+      (this.surpriseVisit.hallwayGlow.material as THREE.MeshBasicMaterial).color.setHex(0x5c1158);
+      this.partyDoorLight.color.setHex(0xf472b6);
       // Cleanly behind the dining table (z <= -1.52) so ZERO plates/bottles clip through characters!
       this.surpriseVisit.girlfriendGroup.position.set(2.15, -0.02, -1.65);
       this.surpriseVisit.nephewGroup.position.set(1.12, -0.08, -1.86);
@@ -738,6 +742,17 @@ export class SobremesaScene {
       // Burst of party confetti sparkles as the girlfriend bursts through the doorway!
       this.spawnBurst(new THREE.Vector3(2.35, 1.05, -1.75), 18, 0xf472b6, 2.2, 3.8);
       this.trauma = Math.min(1, this.trauma + 0.25);
+    } else if (scenarioId === 'policia') {
+      this.restoreKeyProp(this.tambourineProp);
+      this.surpriseVisitOutcome = 'active';
+      this.surpriseVisit.girlfriendGroup.visible = false;
+      this.surpriseVisit.nephewGroup.visible = false;
+      this.surpriseVisit.wifeGroup.visible = false;
+      this.surpriseVisit.policeOfficerGroup.visible = true;
+      this.surpriseVisit.policeOfficerGroup.position.set(2.35, -0.02, -1.72);
+      this.surpriseVisit.policeFlashlightBeam.visible = true;
+      this.spawnBurst(new THREE.Vector3(2.2, 1.05, -1.7), 16, 0x3b82f6, 2.0, 3.5);
+      this.trauma = Math.min(1, this.trauma + 0.2);
     } else if (
       scenarioId === 'vuelta_casa' ||
       scenarioId === 'guardia_civil' ||
@@ -747,7 +762,7 @@ export class SobremesaScene {
       this.roadSteerTarget = scenarioId === 'vuelta_casa' ? -0.52 : 0;
       this.breathProgress = 0;
       this.roadTrip.root.visible = true;
-      this.roadTrip.tupperGroup.position.set(0.58, 0.72, 0.02);
+      this.roadTrip.tupperGroup.position.set(0.66, 0.72, 0.02);
       this.roadTrip.tupperGroup.rotation.set(0, 0, 0);
       this.roadTrip.curveSignGroup.visible = scenarioId === 'vuelta_casa';
       this.roadTrip.patrolCarGroup.visible = scenarioId !== 'vuelta_casa';
@@ -756,20 +771,20 @@ export class SobremesaScene {
       this.roadTrip.trafficWand.visible = scenarioId === 'guardia_civil';
       this.roadTrip.breathalyzerGroup.visible = scenarioId === 'alcoholemia';
       this.roadTrip.officerGroup.position.set(
-        scenarioId === 'alcoholemia' ? -0.52 : -0.88,
-        scenarioId === 'alcoholemia' ? -0.08 : -0.02,
-        scenarioId === 'alcoholemia' ? -0.68 : -1.85,
+        scenarioId === 'alcoholemia' ? -0.34 : -0.56,
+        scenarioId === 'alcoholemia' ? 0.06 : 0.08,
+        scenarioId === 'alcoholemia' ? -0.82 : -1.85,
       );
       this.roadTrip.setBreathDisplay('SOPLA!', '#f59e0b');
       this.roadAmbientLight.intensity = 2.8;
       (this.scene.background as THREE.Color).setHex(0x08101c);
       (this.scene.fog as THREE.FogExp2).color.setHex(0x08101c);
       // Snap camera immediately to driver POV with sky band clear for top HUD card
-      this.camera.position.set(0, 15.26, 2.52);
-      this.camCurrentLook.set(0, 15.16, -2.2);
+      this.camera.position.set(0, 15.22, 2.52);
+      this.camCurrentLook.set(0, 15.08, -2.2);
     }
 
-    if (scenarioId !== 'novia_sobrino') {
+    if (scenarioId !== 'novia_sobrino' && scenarioId !== 'policia') {
       this.surpriseVisitOutcome = 'idle';
     }
     if (
@@ -868,6 +883,13 @@ export class SobremesaScene {
       this.wifeLungeProgress = 0.05;
       this.spawnBurst(new THREE.Vector3(1.85, 0.72, -0.58), 24, 0xf472b6, 2.6, 3.5);
       this.spawnBurst(new THREE.Vector3(0.25, 0.65, 0.1), 16, 0xf7d26a, 2.2, 4.0);
+    } else if (scenarioId === 'policia') {
+      this.surpriseVisitOutcome = 'win';
+      // Hide tambourine off the table swiftly as the 3D Police officer nods and leaves!
+      this.tambourineProp.body.velocity.set(4.5, 1.4, 1.6);
+      this.tambourineProp.body.angularVelocity.set(6, 12, -8);
+      this.surpriseVisit.policeFlashlightBeam.visible = false;
+      this.spawnBurst(new THREE.Vector3(1.35, 0.85, -1.35), 22, 0x22c55e, 2.4, 3.8);
     } else if (scenarioId === 'vuelta_casa') {
       this.roadOutcome = 'win';
       this.roadSteerTarget = 1.05;
@@ -913,6 +935,10 @@ export class SobremesaScene {
       // Blonde hair extensions & magenta party glitter flying over the Christmas roast!
       this.spawnBurst(new THREE.Vector3(1.35, 0.82, -0.32), 26, 0xdca048, 3.1, 6.5);
       this.spawnBurst(new THREE.Vector3(1.55, 0.78, -0.45), 18, 0xec4899, 2.8, 5.5);
+    } else if (scenarioId === 'policia') {
+      this.surpriseVisitOutcome = 'fail';
+      this.spawnBurst(new THREE.Vector3(1.42, 0.9, -1.35), 22, 0xef4444, 2.6, 4.5);
+      this.spawnBurst(new THREE.Vector3(1.42, 0.9, -1.35), 16, 0x3b82f6, 2.4, 4.5);
     } else if (
       scenarioId === 'vuelta_casa' ||
       scenarioId === 'guardia_civil' ||
@@ -1134,11 +1160,14 @@ export class SobremesaScene {
       }
     }
 
-    // Surprise Visit 3D Choreography (La Novia del Sobrino + El Sobrino + Tu Mujer)
+    // Doorway 3D Choreography: Surprise Visit (La Novia + Madre del Sobrino) OR 3D Police Officer!
     const sv = this.surpriseVisit;
     const isVisitScene =
       this.gamePhase === 'playing' &&
-      (this.activeScenario === 'novia_sobrino' || this.surpriseVisitOutcome !== 'idle');
+      this.activeScenario === 'novia_sobrino';
+    const isPoliceDoorScene =
+      this.gamePhase === 'playing' &&
+      this.activeScenario === 'policia';
 
     if (isVisitScene) {
       // Swing wooden doorway wide open and pulse magenta party hallway glow
@@ -1148,10 +1177,10 @@ export class SobremesaScene {
 
       if (this.surpriseVisitOutcome === 'active') {
         if (this.scenarioHolding) {
-          // Player holds Tu Mujer back while she strains angrily!
+          // Player holds la madre del sobrino back while she strains angrily!
           this.wifeLungeProgress = THREE.MathUtils.damp(this.wifeLungeProgress, 0.12, 5.5, dt);
         } else {
-          // Without holding, Tu Mujer lunges dangerously across the table toward the girlfriend's hair!
+          // Without holding, she lunges fiercely toward the girlfriend's hair!
           this.wifeLungeProgress = Math.min(0.95, this.wifeLungeProgress + dt * 0.48);
           this.wifeSparkTimer -= dt;
           if (this.wifeSparkTimer <= 0) {
@@ -1167,7 +1196,7 @@ export class SobremesaScene {
         }
       }
 
-      // Position Tu Mujer cleanly behind the dining table (z ~ -1.52) lunging rightward toward La Novia!
+      // Position La Madre del Sobrino cleanly behind the dining table (z ~ -1.52) lunging rightward toward La Novia!
       const lunge = this.wifeLungeProgress;
       const wifeTargetX = THREE.MathUtils.lerp(-0.48, 0.96, lunge);
       const wifeTargetZ = THREE.MathUtils.lerp(-1.52, -1.56, lunge);
@@ -1177,7 +1206,6 @@ export class SobremesaScene {
       sv.wifeGroup.position.x = THREE.MathUtils.damp(sv.wifeGroup.position.x, wifeTargetX + strainShake, 10, dt);
       sv.wifeGroup.position.z = THREE.MathUtils.damp(sv.wifeGroup.position.z, wifeTargetZ, 10, dt);
       sv.wifeGroup.position.y = -0.02 + Math.abs(Math.sin(this.totalTime * 11)) * (this.surpriseVisitOutcome === 'win' ? 0.01 : 0.045);
-      // Lean forward angrily when lunging, lean back straining when player holds her!
       const wifeLean = this.surpriseVisitOutcome === 'win'
         ? -0.04
         : this.scenarioHolding
@@ -1186,7 +1214,6 @@ export class SobremesaScene {
       sv.wifeGroup.rotation.z = THREE.MathUtils.damp(sv.wifeGroup.rotation.z, -wifeLean, 9, dt);
       sv.wifeHead.rotation.y = Math.sin(this.totalTime * 14) * (this.surpriseVisitOutcome === 'win' ? 0.05 : 0.14);
 
-      // Grabbing hands reaching forward fiercely!
       const armReach = this.surpriseVisitOutcome === 'win' ? 0.45 : -0.28 + Math.sin(this.totalTime * 22) * 0.25;
       sv.wifeLeftArm.rotation.x = THREE.MathUtils.damp(sv.wifeLeftArm.rotation.x, armReach, 12, dt);
       sv.wifeRightArm.rotation.x = THREE.MathUtils.damp(
@@ -1204,20 +1231,44 @@ export class SobremesaScene {
       sv.girlfriendGroup.position.y = -0.02 + Math.sin(this.totalTime * 5.2) * 0.02;
       sv.girlfriendWaveArm.rotation.x = -0.82 + Math.sin(this.totalTime * 12) * 0.28;
 
-      // Flowing ponytail whips dramatically on fail or nervously as Tu Mujer gets close!
       const hairWhipFreq = this.surpriseVisitOutcome === 'fail' ? 28 : 9 + lunge * 10;
       const hairWhipAmp = this.surpriseVisitOutcome === 'fail' ? 0.65 : 0.14 + lunge * 0.24;
       sv.girlfriendHair.rotation.z = Math.sin(this.totalTime * hairWhipFreq) * hairWhipAmp;
       sv.girlfriendHair.rotation.x = this.surpriseVisitOutcome === 'fail' ? -0.45 : 0.05 + lunge * 0.15;
 
-      // El Sobrino sneaks nervously toward the party doorway!
       const nephTargetX = this.surpriseVisitOutcome === 'win' ? 2.2 : 1.06;
       const nephTargetZ = this.surpriseVisitOutcome === 'win' ? -2.02 : -1.86;
       sv.nephewGroup.position.x = THREE.MathUtils.damp(sv.nephewGroup.position.x, nephTargetX, 6, dt);
       sv.nephewGroup.position.z = THREE.MathUtils.damp(sv.nephewGroup.position.z, nephTargetZ, 6, dt);
       sv.nephewGroup.position.y = -0.08 + Math.abs(Math.sin(this.totalTime * 7.5)) * 0.025;
-      // Glancing rapidly back and forth between Tu Mujer and his girlfriend
       sv.nephewHead.rotation.y = Math.sin(this.totalTime * 6.5) * 0.42;
+    } else if (isPoliceDoorScene) {
+      // Swing wooden doorway open with flashing BLUE / RED police patrol strobe!
+      sv.doorPivot.rotation.y = THREE.MathUtils.damp(sv.doorPivot.rotation.y, 1.5, 7, dt);
+      const bluePhase = Math.floor(this.totalTime * 7.5) % 2 === 0;
+      (sv.hallwayGlow.material as THREE.MeshBasicMaterial).color.setHex(bluePhase ? 0x1d4ed8 : 0xb91c1c);
+      this.partyDoorLight.color.setHex(bluePhase ? 0x3b82f6 : 0xef4444);
+      this.partyDoorLight.intensity = THREE.MathUtils.damp(this.partyDoorLight.intensity, 4.2, 10, dt);
+
+      const pTargetX = this.surpriseVisitOutcome === 'win' ? 2.42 : 1.44;
+      const pTargetZ = this.surpriseVisitOutcome === 'win' ? -1.85 : -1.54;
+      sv.policeOfficerGroup.position.x = THREE.MathUtils.damp(sv.policeOfficerGroup.position.x, pTargetX, 6.5, dt);
+      sv.policeOfficerGroup.position.z = THREE.MathUtils.damp(sv.policeOfficerGroup.position.z, pTargetZ, 6.5, dt);
+      sv.policeOfficerGroup.position.y = -0.02 + Math.sin(this.totalTime * 4.5) * 0.018;
+      // Sternly scanning the table with his flashlight!
+      sv.policeOfficerHead.rotation.y =
+        this.surpriseVisitOutcome === 'win'
+          ? 0.05
+          : Math.sin(this.totalTime * 3.8) * 0.34;
+      sv.policeOfficerHead.rotation.x =
+        this.surpriseVisitOutcome === 'win' ? Math.sin(this.totalTime * 9) * 0.14 : 0.06;
+      sv.policeOfficerArm.rotation.y =
+        this.surpriseVisitOutcome === 'win' ? -0.4 : -0.18 + Math.sin(this.totalTime * 4.2) * 0.42;
+      sv.policeOfficerArm.rotation.x = this.surpriseVisitOutcome === 'win' ? 0.5 : -0.12;
+      // Nervous rattling tambourine until player hides it!
+      if (this.surpriseVisitOutcome === 'active' && Math.random() < 0.08) {
+        this.tambourineProp.body.velocity.y = 0.7;
+      }
     } else {
       sv.doorPivot.rotation.y = THREE.MathUtils.damp(sv.doorPivot.rotation.y, 0, 6, dt);
       this.partyDoorLight.intensity = THREE.MathUtils.damp(this.partyDoorLight.intensity, 0, 8, dt);
@@ -1225,6 +1276,7 @@ export class SobremesaScene {
         sv.girlfriendGroup.visible = false;
         sv.nephewGroup.visible = false;
         sv.wifeGroup.visible = false;
+        sv.policeOfficerGroup.visible = false;
       }
     }
 
@@ -1294,10 +1346,10 @@ export class SobremesaScene {
         this.policeBlueLight.intensity = flashPhase ? 5.6 : 2.6;
         this.policeBlueLight.position.x = flashPhase ? 0.85 : 1.55;
 
-        // Officer positioning: waves red stop baton cleanly below top HUD, then approaches driver window with LCD breathalyzer!
-        const offTargetX = this.activeScenario === 'alcoholemia' ? -0.52 : -0.88;
-        const offTargetY = this.activeScenario === 'alcoholemia' ? -0.08 : -0.02;
-        const offTargetZ = this.activeScenario === 'alcoholemia' ? -0.68 : -1.85;
+        // Officer positioning: centered cleanly in open windshield so full 3D body, Tricornio & hi-vis vest shine!
+        const offTargetX = this.activeScenario === 'alcoholemia' ? -0.34 : -0.56;
+        const offTargetY = this.activeScenario === 'alcoholemia' ? 0.06 : 0.08;
+        const offTargetZ = this.activeScenario === 'alcoholemia' ? -0.82 : -1.85;
         rt.officerGroup.position.x = THREE.MathUtils.damp(rt.officerGroup.position.x, offTargetX, 6, dt);
         rt.officerGroup.position.y = THREE.MathUtils.damp(rt.officerGroup.position.y, offTargetY, 6, dt);
         rt.officerGroup.position.z = THREE.MathUtils.damp(rt.officerGroup.position.z, offTargetZ, 6, dt);
@@ -1392,6 +1444,7 @@ export class SobremesaScene {
 
     const isPlaying = this.gamePhase === 'playing';
     const isVisit = isPlaying && this.activeScenario === 'novia_sobrino';
+    const isPoliceDoor = isPlaying && this.activeScenario === 'policia';
     animateGuest(
       this.guests.cunado,
       isPlaying && (this.activeScenario === 'politica' || this.activeScenario === 'ia'),
@@ -1413,9 +1466,11 @@ export class SobremesaScene {
       isPlaying && this.activeScenario === 'cava',
       4.2,
     );
-    // Tuck Grandma & Uncle slightly back during the surprise girlfriend confrontation so they don't overlap!
+    // Tuck Grandma & Uncle slightly back during doorway scenes so they don't overlap!
     if (isVisit) {
       this.guests.abuela.group.position.z = THREE.MathUtils.damp(this.guests.abuela.group.position.z, -2.85, 6, dt);
+      this.guests.tio.group.position.z = THREE.MathUtils.damp(this.guests.tio.group.position.z, -2.85, 6, dt);
+    } else if (isPoliceDoor) {
       this.guests.tio.group.position.z = THREE.MathUtils.damp(this.guests.tio.group.position.z, -2.85, 6, dt);
     }
   }
@@ -1455,10 +1510,10 @@ export class SobremesaScene {
             : 0;
       this.camTargetPos.set(
         focusX + this.pointerTiltX * 0.08,
-        15.26 + roadBump - this.pointerTiltY * 0.04,
+        15.22 + roadBump - this.pointerTiltY * 0.04,
         2.52,
       );
-      this.camTargetLook.set(lookX, 15.18, -2.2);
+      this.camTargetLook.set(lookX, 15.08, -2.2);
     } else {
       // Subtle focus framing toward the active table microgame!
       let fx = 0;
@@ -1501,6 +1556,13 @@ export class SobremesaScene {
         lx = 0.85;
         ly = 0.62;
         lz = -1.65;
+      } else if (this.activeScenario === 'policia') {
+        fx = 0.45;
+        fy = -0.16;
+        fz = 0.1;
+        lx = 0.95;
+        ly = 0.58;
+        lz = -1.55;
       }
       this.camTargetPos.set(
         this.camBasePos.x + fx + this.pointerTiltX * 0.09,

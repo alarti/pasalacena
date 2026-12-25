@@ -76,25 +76,48 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     id: 'novia_sobrino',
     speaker: '¡Visita Sorpresa!',
     character: 'mujer',
-    situation: 'La novia del sobrino viene a llevárselo de fiesta y tu mujer va a por ella',
-    instruction: 'Mantén pulsado para sujetar a tu mujer y que no le arranque los pelos',
-    shortAction: 'SUJETA A TU MUJER',
+    situation: 'La novia del sobrino viene a llevárselo de fiesta y la madre de tu sobrino entra en cólera',
+    instruction: 'Mantén pulsado para sujetar a la madre del sobrino y que no le arranque los pelos',
+    shortAction: 'SUJETA A SU MADRE',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
     baseDuration: 4.8,
     minLevel: 1,
     holdTargetRatio: 0.56,
     winQuips: [
-      '¡Uff! La sujetaste a tiempo mientras el sobrino escapaba por la puerta.',
+      '¡Uff! Sujetaste a la madre del sobrino mientras él escapaba por la puerta.',
       '«¡Suéltame que solo le digo dos cosas!» Melena intacta, cena salvada.',
       '¡Placaje diplomático! La novia salió de fiesta con todos sus pelos.',
     ],
     failQuips: [
-      '¡Se te escapó! Volaron extensiones por encima del cordero asado.',
-      '«¡A MI SOBRINO NO TE LO LLEVAS SIN CENAR!» Caos total en el salón.',
+      '¡Se te escapó la madre del sobrino! Volaron extensiones por encima del cordero.',
+      '«¡A MI HIJO NO TE LO LLEVAS SIN CENAR!» Caos total en el salón.',
       '¡Tirón de pelos en directo! El sobrino se escondió bajo la mesa.',
     ],
     accentHex: '#db2777',
+  },
+  policia: {
+    id: 'policia',
+    speaker: '¡Llega la Policía!',
+    character: 'policia',
+    situation: 'Los vecinos han llamado a la policía por los villancicos a las 3 de la mañana',
+    instruction: 'Desliza a la derecha para esconder la pandereta y fingir silencio absoluto',
+    shortAction: 'ESCONDE TODO →',
+    keyHint: '→ / D',
+    mechanic: 'swipe-right',
+    baseDuration: 4.5,
+    minLevel: 1,
+    winQuips: [
+      '«Buenas noches, agente, solo rezábamos antes del turrón.»',
+      '¡Pandereta escondida al vuelo! El policía se marcha convencido.',
+      'Silencio de biblioteca: ni el cuñado se atrevió a toser.',
+    ],
+    failQuips: [
+      '¡El tío siguió tocando la zambomba delante del agente!',
+      '¡Multa por escándalo navideño a las 3 AM! (-1 Paciencia)',
+      '«Documentación y bajen esa música, por favor…»',
+    ],
+    accentHex: '#2563eb',
   },
   platos: {
     id: 'platos',
@@ -279,7 +302,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     ],
     failQuips: [
       '¡Frenazo en seco! Lluvia de croquetas y polvorones por el parabrisas.',
-      '¡Bache navideño! Tu mujer casi se come el árbol ambientador.',
+      '¡Bache navideño! El cuñado casi se come el árbol ambientador.',
       '¡Volantazo tarde! Se abrió el táper de caldo en el asiento (-1 Paciencia)',
     ],
     accentHex: '#0284c7',
@@ -339,6 +362,7 @@ export const OPENING_SCENARIO_ORDER: ScenarioId[] = [
   'polvoron',
   'vino',
   'novia_sobrino',
+  'policia',
 ];
 
 export const ROAD_TRIP_SEQUENCE: ScenarioId[] = [
@@ -352,6 +376,7 @@ export const ALL_SCENARIO_IDS: ScenarioId[] = [
   'polvoron',
   'vino',
   'novia_sobrino',
+  'policia',
   'platos',
   'turron',
   'discurso',
@@ -404,7 +429,7 @@ export function getSurvivalRank(roundsCleared: number): {
   if (roundsCleared >= 15) {
     return {
       title: 'Leyenda de Nochebuena',
-      subtitle: 'Sobreviviste al cuñado, a tu mujer, a la abuela y al control de la Guardia Civil.',
+      subtitle: 'Sobreviviste al cuñado, a la policía, a la abuela y al control de la Guardia Civil.',
     };
   }
   if (roundsCleared >= 10) {

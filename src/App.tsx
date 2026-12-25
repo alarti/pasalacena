@@ -149,9 +149,9 @@ export default function App() {
         if (trigger.scenarioId === 'alcoholemia') {
           audio.playBreathalyzerBeep(false);
           audio.playPoliceSiren();
-        } else if (trigger.scenarioId === 'guardia_civil') {
+        } else if (trigger.scenarioId === 'guardia_civil' || trigger.scenarioId === 'policia') {
           audio.playPoliceSiren();
-          audio.playCarScreech();
+          if (trigger.scenarioId === 'guardia_civil') audio.playCarScreech();
         } else {
           audio.playTableSlamFail();
           if (trigger.scenarioId === 'vino') audio.playGlassClink(0.75);
@@ -168,7 +168,7 @@ export default function App() {
           audio.playTambourineTick();
         } else if (trigger.scenarioId === 'novia_sobrino') {
           audio.playDoorbell();
-        } else if (trigger.scenarioId === 'guardia_civil') {
+        } else if (trigger.scenarioId === 'guardia_civil' || trigger.scenarioId === 'policia') {
           audio.playPoliceSiren();
         } else if (trigger.scenarioId === 'vuelta_casa') {
           audio.playCarScreech();

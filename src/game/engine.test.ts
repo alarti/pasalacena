@@ -73,8 +73,10 @@ test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 aft
   assert.equal(snap.tipsyShiftY, 0);
 });
 
-test('includes new scenarios (novia_sobrino, platos, discurso, ia, whatsapp) and resolves novia_sobrino hold', () => {
+test('includes new scenarios (novia_sobrino, policia, platos, discurso, ia, whatsapp) and resolves novia_sobrino & policia', () => {
   assert.equal(SCENARIOS.novia_sobrino.mechanic, 'hold');
+  assert.match(SCENARIOS.novia_sobrino.situation, /madre de tu sobrino/i);
+  assert.equal(SCENARIOS.policia.mechanic, 'swipe-right');
   assert.equal(SCENARIOS.platos.mechanic, 'swipe-right');
   assert.equal(SCENARIOS.discurso.mechanic, 'hold');
   assert.equal(SCENARIOS.ia.mechanic, 'swipe-left');
@@ -89,6 +91,13 @@ test('includes new scenarios (novia_sobrino, platos, discurso, ia, whatsapp) and
   snap = engine.getSnapshot();
   assert.equal(snap.outcome, 'win');
   assert.equal(snap.roundsCleared, 1);
+
+  engine.startNewRun('policia');
+  snap = engine.getSnapshot();
+  assert.equal(snap.scenario?.id, 'policia');
+  engine.handleInput({ type: 'swipe-right' });
+  snap = engine.getSnapshot();
+  assert.equal(snap.outcome, 'win');
 });
 
 test('Level 4 escalates into Road Trip Home -> Guardia Civil -> Breathalyzer sequence', () => {
