@@ -14,7 +14,7 @@ function advance(engine: SobremesaEngine, seconds: number, stepSize = 0.05) {
   return triggers;
 }
 
-test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 after round 3', () => {
+test('starts easier with 4 lives, 3 starting Mejoras, and triggers Grandma wine + Level 2 after round 3', () => {
   const engine = new SobremesaEngine({ rng: () => 0.5, wineInterval: 3 });
   assert.equal(engine.getPhase(), 'title');
 
@@ -22,8 +22,14 @@ test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 aft
   let snap = engine.getSnapshot();
   assert.equal(snap.phase, 'playing');
   assert.equal(snap.scenario?.id, 'politica');
-  assert.equal(snap.lives, 3);
+  assert.equal(snap.lives, 4);
+  assert.equal(snap.maxLives, 4);
   assert.equal(snap.wineCups, 0);
+  assert.deepEqual(snap.powerUps, {
+    cafe_anis: 1,
+    taper_croquetas: 1,
+    zambomba_loca: 1,
+  });
 
   // Round 1: swipe-left wins politica
   engine.handleInput({ type: 'swipe-left' });
@@ -37,30 +43,32 @@ test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 aft
   assert.equal(snap.scenario?.id, 'polvoron');
   assert.equal(snap.roundPhase, 'active');
 
-  // Round 2: rapid taps win polvoron
+  // Round 2: rapid taps win polvoron & awards a Mejora drop!
   const needed = snap.tapsRequired;
+  assert.equal(needed, 4);
   for (let i = 0; i < needed; i++) {
     engine.handleInput({ type: 'tap' });
   }
   snap = engine.getSnapshot();
   assert.equal(snap.outcome, 'win');
   assert.equal(snap.roundsCleared, 2);
+  assert.equal(snap.powerUps.cafe_anis, 2);
 
   // Advance into Round 3 (vino)
   advance(engine, 1.4);
   snap = engine.getSnapshot();
   assert.equal(snap.scenario?.id, 'vino');
 
-  // Round 3: hold wins vino -> triggers Level 2 AND Grandma wine dizzy spell!
+  // Round 3: hold wins vino -> triggers Level 2, Party Mode (streak 3), AND Grandma wine dizzy spell!
   engine.handleInput({ type: 'hold-start' });
-  const triggers = advance(engine, 3.0);
+  const triggers = advance(engine, 2.8);
   snap = engine.getSnapshot();
   assert.equal(snap.outcome, 'win');
   assert.equal(snap.roundsCleared, 3);
+  assert.equal(snap.partyMode, true);
   assert.equal(snap.speedTier, 2);
-  assert.equal(snap.levelName, 'Nivel 2 · Postres y Discurso');
   assert.equal(snap.wineCups, 1);
-  assert.ok(snap.tipsyRemaining > 3.0);
+  assert.ok(snap.tipsyRemaining > 2.5);
   assert.ok(snap.tipsyBanner !== null);
   assert.ok(snap.tipsyShiftX !== 0 || snap.tipsyShiftY !== 0);
   assert.ok(triggers.some((t) => t.type === 'grandma-wine' && t.wineCount === 1));
@@ -73,35 +81,76 @@ test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 aft
   assert.equal(snap.tipsyShiftY, 0);
 });
 
-test('includes new scenarios (novia_sobrino, policia, platos, discurso, ia, whatsapp) and resolves novia_sobrino & policia', () => {
+test('includes all 8 new crazy Spanish Nochebuena stories plus novia_sobrino & policia', () => {
+  assert.equal(SCENARIOS.gambas.mechanic, 'tap-rapid');
+  assert.equal(SCENARIOS.perro_jamon.mechanic, 'swipe-left');
+  assert.equal(SCENARIOS.loteria.mechanic, 'swipe-left');
+  assert.equal(SCENARIOS.cuentachistes.mechanic, 'swipe-right');
+  assert.equal(SCENARIOS.suegra_receta.mechanic, 'hold');
+  assert.equal(SCENARIOS.plomos.mechanic, 'tap-rapid');
+  assert.equal(SCENARIOS.cripto_primo.mechanic, 'swipe-right');
+  assert.equal(SCENARIOS.bingo.mechanic, 'hold');
   assert.equal(SCENARIOS.novia_sobrino.mechanic, 'hold');
   assert.match(SCENARIOS.novia_sobrino.situation, /madre de tu sobrino/i);
   assert.equal(SCENARIOS.policia.mechanic, 'swipe-right');
-  assert.equal(SCENARIOS.platos.mechanic, 'swipe-right');
-  assert.equal(SCENARIOS.discurso.mechanic, 'hold');
-  assert.equal(SCENARIOS.ia.mechanic, 'swipe-left');
-  assert.equal(SCENARIOS.whatsapp.mechanic, 'tap-rapid');
 
+  // Plomos automatically triggers the blackout crazy event!
   const engine = new SobremesaEngine({ rng: () => 0.5 });
-  engine.startNewRun('novia_sobrino');
+  engine.startNewRun('plomos');
   let snap = engine.getSnapshot();
-  assert.equal(snap.scenario?.id, 'novia_sobrino');
-  engine.handleInput({ type: 'hold-start' });
-  advance(engine, 3.0);
+  assert.equal(snap.scenario?.id, 'plomos');
+  assert.equal(snap.crazyEvent, 'apagon');
+  for (let i = 0; i < snap.tapsRequired; i++) {
+    engine.handleInput({ type: 'tap' });
+  }
   snap = engine.getSnapshot();
   assert.equal(snap.outcome, 'win');
-  assert.equal(snap.roundsCleared, 1);
 
-  engine.startNewRun('policia');
+  // Gambas resolves cleanly
+  engine.startNewRun('gambas');
   snap = engine.getSnapshot();
-  assert.equal(snap.scenario?.id, 'policia');
-  engine.handleInput({ type: 'swipe-right' });
-  snap = engine.getSnapshot();
-  assert.equal(snap.outcome, 'win');
+  for (let i = 0; i < snap.tapsRequired; i++) {
+    engine.handleInput({ type: 'tap' });
+  }
+  assert.equal(engine.getSnapshot().outcome, 'win');
+});
+
+test('Mejoras work end-to-end: Café con Anís slows time, Croquetas shields/heals, Zambomba auto-wins ×2', () => {
+  const engine = new SobremesaEngine({ rng: () => 0.5 });
+  engine.startNewRun('politica');
+  advance(engine, 0.35); // enter active phase
+
+  // 1. Café con Anís activates slow-mo
+  const beforeSlow = engine.getSnapshot().timeRemaining;
+  const slowTriggers = engine.usePowerUp('cafe_anis');
+  assert.ok(slowTriggers.some((t) => t.type === 'powerup-used' && t.powerUpId === 'cafe_anis'));
+  assert.equal(engine.getSnapshot().slowMoActive, true);
+  assert.equal(engine.getSnapshot().powerUps.cafe_anis, 0);
+  advance(engine, 1.0);
+  const drained = beforeSlow - engine.getSnapshot().timeRemaining;
+  assert.ok(drained < 0.55, `Expected slow-mo drain < 0.55s, got ${drained}`);
+
+  // 2. Táper de Croquetas at full lives activates Escudo and saves from a wrong swipe!
+  engine.usePowerUp('taper_croquetas');
+  assert.equal(engine.getSnapshot().shieldActive, true);
+  const shieldTriggers = engine.handleInput({ type: 'swipe-right' }); // wrong direction!
+  assert.ok(shieldTriggers.some((t) => t.type === 'shield-saved'));
+  assert.equal(engine.getSnapshot().lives, 4);
+  assert.equal(engine.getSnapshot().shieldActive, false);
+
+  // 3. Advance to next round and use Zambomba Loca for instant win + 2x points!
+  advance(engine, 1.4);
+  const scoreBefore = engine.getSnapshot().score;
+  const zambombaTriggers = engine.usePowerUp('zambomba_loca');
+  assert.ok(zambombaTriggers.some((t) => t.type === 'powerup-used' && t.powerUpId === 'zambomba_loca'));
+  const afterZ = engine.getSnapshot();
+  assert.equal(afterZ.outcome, 'win');
+  assert.equal(afterZ.doublePointsRounds, 2);
+  assert.ok(afterZ.score >= scoreBefore + 200);
 });
 
 test('Level 4 escalates into Road Trip Home -> Guardia Civil -> Breathalyzer sequence', () => {
-  const engine = new SobremesaEngine({ rng: () => 0.3, wineInterval: 3 });
+  const engine = new SobremesaEngine({ rng: () => 0.6, wineInterval: 3 });
   engine.startNewRun();
 
   // Clear 9 rounds to trigger Level 4 (Vuelta a Casa y Guardia Civil)
@@ -114,7 +163,7 @@ test('Level 4 escalates into Road Trip Home -> Guardia Civil -> Breathalyzer seq
       for (let t = 0; t < s.tapsRequired; t++) engine.handleInput({ type: 'tap' });
     } else if (mech === 'hold') {
       engine.handleInput({ type: 'hold-start' });
-      advance(engine, 3.2);
+      advance(engine, 3.0);
       engine.handleInput({ type: 'hold-end' });
     }
     advance(engine, 1.4);
@@ -137,24 +186,29 @@ test('Level 4 escalates into Road Trip Home -> Guardia Civil -> Breathalyzer seq
   advance(engine, 1.4);
   snap = engine.getSnapshot();
   assert.equal(snap.scenario?.id, 'alcoholemia');
-  // Wine cups from Grandma make the breathalyzer require extra taps!
-  assert.ok(snap.tapsRequired >= 12);
+  // Easier breathalyzer caps wine penalty nicely!
+  assert.ok(snap.tapsRequired >= 8 && snap.tapsRequired <= 10);
 });
 
-test('wrong swipe direction immediately fails swipe scenario and costs a life', () => {
+test('wrong swipe direction immediately fails swipe scenario and costs a life (and Táper heals it back)', () => {
   const engine = new SobremesaEngine({ rng: () => 0.2 });
   engine.startNewRun();
   assert.equal(engine.getSnapshot().scenario?.id, 'politica');
 
   const triggers = engine.handleInput({ type: 'swipe-right' });
-  const snap = engine.getSnapshot();
+  let snap = engine.getSnapshot();
   assert.equal(snap.outcome, 'fail');
-  assert.equal(snap.lives, 2);
+  assert.equal(snap.lives, 3);
   assert.equal(snap.streak, 0);
   assert.ok(triggers.some((t) => t.type === 'round-fail' && t.reason === 'wrong-input'));
+
+  // Use Táper de Croquetas to heal back to 4 lives!
+  engine.usePowerUp('taper_croquetas');
+  snap = engine.getSnapshot();
+  assert.equal(snap.lives, 4);
 });
 
-test('losing all 3 lives freezes end-of-run summary including wineCups and levelName', () => {
+test('losing all 4 lives freezes end-of-run summary including wineCups and levelName', () => {
   let savedScore = -1;
   const engine = new SobremesaEngine({
     rng: () => 0.4,
@@ -167,8 +221,8 @@ test('losing all 3 lives freezes end-of-run summary including wineCups and level
   engine.handleInput({ type: 'swipe-left' });
   advance(engine, 1.4);
 
-  for (let i = 0; i < 3; i++) {
-    advance(engine, 6.5);
+  for (let i = 0; i < 4; i++) {
+    advance(engine, 7.2);
   }
 
   const snap = engine.getSnapshot();
@@ -177,7 +231,7 @@ test('losing all 3 lives freezes end-of-run summary including wineCups and level
   assert.ok(snap.summary !== null);
   assert.equal(snap.summary?.roundsCleared, 1);
   assert.equal(snap.summary?.wineCups, 0);
-  assert.equal(snap.summary?.levelName, 'Nivel 1 · Entrantes');
+  assert.equal(snap.summary?.levelName, 'Nivel 1 · Entrantes y Marisco');
   assert.equal(savedScore, snap.summary?.bestScore);
 });
 

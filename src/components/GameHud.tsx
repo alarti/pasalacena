@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import type { HudSnapshot } from '../game/types';
+import { Coffee, Cookie, PartyPopper, Shield, Sparkles, Timer } from 'lucide-react';
+import { POWERUP_META, POWERUP_ORDER } from '../game/scenarios';
+import type { HudSnapshot, PowerUpId } from '../game/types';
 import {
   ArrowLeftSvg,
   ArrowRightSvg,
@@ -18,6 +20,7 @@ interface GameHudProps {
   onToggleMute: () => void;
   onPause: () => void;
   onRestart: () => void;
+  onUsePowerUp: (id: PowerUpId) => void;
   onDirectSwipeLeft: () => void;
   onDirectSwipeRight: () => void;
   onDirectTap: () => void;
@@ -56,7 +59,7 @@ const SwipeTrack: React.FC<SwipeTrackProps> = ({
     triggered: false,
   });
 
-  const SWIPE_THRESHOLD = 52;
+  const SWIPE_THRESHOLD = 42;
   const MAX_VISUAL_DRAG = 84;
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -183,6 +186,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMute,
   onPause,
   onRestart,
+  onUsePowerUp,
   onDirectSwipeLeft,
   onDirectSwipeRight,
   onDirectTap,
@@ -195,10 +199,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   const showUrgentVignette =
     hud.lives === 1 || (hud.roundPhase === 'active' && hud.timeRemaining < 1.35);
 
-  // When tipsy from Grandma's wine, shift the action controls noticeably so the player has to track them!
-  const tipsyTranslateX = isTipsy ? Math.round(hud.tipsyShiftX * 115) : 0;
-  const tipsyTranslateY = isTipsy ? Math.round(hud.tipsyShiftY * 72) : 0;
-  const tipsyRotate = isTipsy ? hud.tipsyShiftX * 4.5 : 0;
+  // Playful, gentler tipsy button wobble while dizzy from Grandma's wine
+  const tipsyTranslateX = isTipsy ? Math.round(hud.tipsyShiftX * 76) : 0;
+  const tipsyTranslateY = isTipsy ? Math.round(hud.tipsyShiftY * 46) : 0;
+  const tipsyRotate = isTipsy ? hud.tipsyShiftX * 3.5 : 0;
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
@@ -289,22 +293,66 @@ export const GameHud: React.FC<GameHudProps> = ({
             )}
           </div>
 
-          <span
-            data-testid="hud-level"
-            className="text-[11px] font-medium text-[#d8bfa0] leading-tight whitespace-nowrap"
-          >
-            {hud.levelName}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              data-testid="hud-level"
+              className="text-[11px] font-medium text-[#d8bfa0] leading-tight whitespace-nowrap"
+            >
+              {hud.levelName}
+            </span>
+            {hud.shieldActive && (
+              <span
+                data-testid="hud-shield-active"
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#86efac] whitespace-nowrap"
+              >
+                <Shield className="w-3 h-3" /> Escudo
+              </span>
+            )}
+            {hud.slowMoActive && (
+              <span
+                data-testid="hud-slowmo-active"
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#fde68a] whitespace-nowrap"
+              >
+                <Timer className="w-3 h-3" /> Calma
+              </span>
+            )}
+            {(hud.doublePointsRounds > 0 || hud.crazyEvent === 'doble_puntos') && (
+              <span
+                data-testid="hud-double-active"
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#f9a8d4] whitespace-nowrap"
+              >
+                <Sparkles className="w-3 h-3" /> ×2 pts
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Center Situation Card: aligned to top band on desktop so the guests' faces stay 100% clear */}
         <div className="order-3 sm:order-2 flex flex-col items-center w-full sm:flex-1 sm:max-w-xl mx-auto">
-          {hud.tipsyBanner && (
+          {hud.powerUpBanner && (
+            <div
+              data-testid="powerup-banner"
+              className="mb-1.5 px-4 py-1 rounded-lg bg-[#14532d] border border-[#86efac]/75 text-[#f0fdf4] font-semibold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
+            >
+              {hud.powerUpBanner}
+            </div>
+          )}
+
+          {!hud.powerUpBanner && hud.tipsyBanner && (
             <div
               data-testid="tipsy-banner"
               className="mb-1.5 px-4 py-1.5 rounded-lg bg-[#881337] border border-[#f9a8d4]/70 text-[#fff1f2] font-semibold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
             >
               {hud.tipsyBanner} · ¡Botones mareados!
+            </div>
+          )}
+
+          {!hud.powerUpBanner && !hud.tipsyBanner && hud.crazyEventBanner && (
+            <div
+              data-testid="crazy-event-banner"
+              className="mb-1.5 px-4 py-1 rounded-lg bg-[#4c1d95] border border-[#c4b5fd]/75 text-[#f5f3ff] font-bold text-xs sm:text-sm text-center shadow-[0_6px_20px_rgba(0,0,0,0.55)] animate-stamp-pop"
+            >
+              {hud.crazyEventBanner}
             </div>
           )}
 
@@ -428,115 +476,169 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
-      {/* BOTTOM TACTILE ACTION DOCK: Moves around smoothly while tipsy from Grandma's wine! */}
-      {scenario && !isResolved && (
+      {/* BOTTOM TACTILE ACTION DOCK + MEJORAS DE SOBREMESA */}
+      <div className="flex flex-col items-center gap-2 pb-1 sm:pb-2">
+        {/* Compact Mejoras Power-Up Bar (1-click or keys 1/2/3) */}
         <div
-          data-testid="action-dock"
-          className="flex flex-col items-center gap-2 pb-1 sm:pb-2 transition-transform duration-500 ease-out"
-          style={{
-            transform: `translate3d(${tipsyTranslateX}px, ${tipsyTranslateY}px, 0) rotate(${tipsyRotate}deg)`,
-          }}
+          data-testid="powerups-bar"
+          className="pointer-events-auto flex items-center justify-center gap-1.5 sm:gap-2"
         >
-          {/* Mechanic Progress Meter for Tap-Rapid & Hold */}
-          {(scenario.mechanic === 'tap-rapid' || scenario.mechanic === 'hold') && (
-            <div
-              className="w-full max-w-xs rounded-lg px-3 py-1.5 border border-[#deb660]/50"
-              style={{ backgroundColor: 'rgba(24, 10, 14, 0.92)' }}
-            >
-              <div className="flex justify-between text-[11px] font-mono-num text-[#f3dfb8] mb-1">
-                <span>
-                  {scenario.mechanic === 'tap-rapid'
-                    ? `Toques: ${hud.tapsDone} / ${hud.tapsRequired}`
-                    : hud.isHolding
-                      ? 'Sujetando firme…'
-                      : '¡Mantén pulsado!'}
-                </span>
-                <span>{Math.round(hud.progress * 100)}%</span>
-              </div>
-              <div className="h-2 w-full rounded-sm bg-[#120709] overflow-hidden">
-                <div
-                  className="h-full bg-[#e6b84c] transition-transform duration-75 origin-left"
-                  style={{ transform: `scaleX(${Math.max(0.02, hud.progress)})` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Interactive Action Control (real drag-swipe track for swipes; tactile buttons for tap/hold) */}
-          <div className="pointer-events-auto flex items-center justify-center">
-            {scenario.mechanic === 'swipe-left' && (
-              <SwipeTrack
-                direction="left"
-                label={scenario.shortAction}
-                keyHint={scenario.keyHint}
-                onSwipeLeft={onDirectSwipeLeft}
-                onSwipeRight={onDirectSwipeRight}
-              />
-            )}
-
-            {scenario.mechanic === 'swipe-right' && (
-              <SwipeTrack
-                direction="right"
-                label={scenario.shortAction}
-                keyHint={scenario.keyHint}
-                onSwipeLeft={onDirectSwipeLeft}
-                onSwipeRight={onDirectSwipeRight}
-              />
-            )}
-
-            {scenario.mechanic === 'tap-rapid' && (
+          {POWERUP_ORDER.map((id) => {
+            const meta = POWERUP_META[id];
+            const count = hud.powerUps[id];
+            const disabled =
+              count <= 0 ||
+              (id === 'zambomba_loca' && isResolved) ||
+              (id === 'cafe_anis' && hud.slowMoActive && !isTipsy) ||
+              (id === 'taper_croquetas' && hud.lives >= hud.maxLives && hud.shieldActive);
+            const Icon =
+              id === 'cafe_anis' ? Coffee : id === 'taper_croquetas' ? Cookie : PartyPopper;
+            return (
               <button
+                key={id}
                 type="button"
-                data-testid="action-tap"
-                onPointerDown={(e) => {
+                disabled={disabled}
+                data-testid={`powerup-${id}`}
+                aria-label={`Usar mejora ${meta.name} (${count} disponibles): ${meta.description}`}
+                title={`${meta.name} (${meta.keyHint}): ${meta.description}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
                   e.stopPropagation();
                   e.currentTarget.blur();
-                  onDirectTap();
+                  onUsePowerUp(id);
                 }}
-                className="flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#b45309] hover:bg-[#c8600d] active:scale-95 text-[#fff9ee] border-2 border-[#f2cf75] shadow-[0_8px_24px_rgba(0,0,0,0.6)] cursor-pointer font-bold text-sm sm:text-base whitespace-nowrap"
-              >
-                <TapBurstSvg />
-                <span>{scenario.shortAction}</span>
-                <span className="text-xs font-mono-num text-[#fde68a]">
-                  ({scenario.keyHint})
-                </span>
-              </button>
-            )}
-
-            {scenario.mechanic === 'hold' && (
-              <button
-                type="button"
-                data-testid="action-hold"
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  e.currentTarget.setPointerCapture?.(e.pointerId);
-                  e.currentTarget.blur();
-                  onDirectHoldStart();
-                }}
-                onPointerUp={(e) => {
-                  e.stopPropagation();
-                  onDirectHoldEnd();
-                }}
-                onPointerCancel={(e) => {
-                  e.stopPropagation();
-                  onDirectHoldEnd();
-                }}
-                className={`flex items-center gap-2.5 px-7 py-3.5 rounded-lg border-2 shadow-[0_8px_24px_rgba(0,0,0,0.6)] cursor-pointer font-bold text-sm sm:text-base whitespace-nowrap transition-colors ${
-                  hud.isHolding
-                    ? 'bg-[#166534] border-[#86efac] text-[#f0fdf4] scale-[0.98]'
-                    : 'bg-[#881337] hover:bg-[#9f1239] border-[#f2cf75] text-[#fff6ec]'
+                className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold transition-all shadow-[0_6px_16px_rgba(0,0,0,0.5)] whitespace-nowrap ${
+                  disabled
+                    ? 'opacity-45 cursor-not-allowed border-[#deb660]/25 text-[#bca78a]'
+                    : 'cursor-pointer border-[#e5be62]/80 text-[#fdf6e8] hover:brightness-115 active:scale-95'
                 }`}
+                style={{
+                  backgroundColor: disabled ? 'rgba(26, 12, 16, 0.78)' : 'rgba(42, 17, 24, 0.94)',
+                }}
               >
-                <HoldRingSvg />
-                <span>{hud.isHolding ? '¡SUJETANDO!' : scenario.shortAction}</span>
-                <span className="text-xs font-mono-num text-[#fde68a]">
-                  ({scenario.keyHint})
+                <Icon className="w-3.5 h-3.5 shrink-0 text-[#f4cf75]" />
+                <span>{meta.shortName}</span>
+                <span className="font-mono-num text-[11px] px-1 rounded bg-[#14080b] text-[#fde68a]">
+                  ×{count}
+                </span>
+                <span className="hidden sm:inline font-mono-num text-[10px] text-[#d6be9b]">
+                  [{meta.keyHint}]
                 </span>
               </button>
-            )}
-          </div>
+            );
+          })}
         </div>
-      )}
+
+        {/* Main Scenario Control (moves playfully while tipsy from Grandma's wine!) */}
+        {scenario && !isResolved && (
+          <div
+            data-testid="action-dock"
+            className="flex flex-col items-center gap-2 transition-transform duration-500 ease-out"
+            style={{
+              transform: `translate3d(${tipsyTranslateX}px, ${tipsyTranslateY}px, 0) rotate(${tipsyRotate}deg)`,
+            }}
+          >
+            {/* Mechanic Progress Meter for Tap-Rapid & Hold */}
+            {(scenario.mechanic === 'tap-rapid' || scenario.mechanic === 'hold') && (
+              <div
+                className="w-full max-w-xs rounded-lg px-3 py-1.5 border border-[#deb660]/50"
+                style={{ backgroundColor: 'rgba(24, 10, 14, 0.92)' }}
+              >
+                <div className="flex justify-between text-[11px] font-mono-num text-[#f3dfb8] mb-1">
+                  <span>
+                    {scenario.mechanic === 'tap-rapid'
+                      ? `Toques: ${hud.tapsDone} / ${hud.tapsRequired}`
+                      : hud.isHolding
+                        ? 'Sujetando firme…'
+                        : '¡Mantén pulsado!'}
+                  </span>
+                  <span>{Math.round(hud.progress * 100)}%</span>
+                </div>
+                <div className="h-2 w-full rounded-sm bg-[#120709] overflow-hidden">
+                  <div
+                    className="h-full bg-[#e6b84c] transition-transform duration-75 origin-left"
+                    style={{ transform: `scaleX(${Math.max(0.02, hud.progress)})` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Interactive Action Control (real drag-swipe track for swipes; tactile buttons for tap/hold) */}
+            <div className="pointer-events-auto flex items-center justify-center">
+              {scenario.mechanic === 'swipe-left' && (
+                <SwipeTrack
+                  direction="left"
+                  label={scenario.shortAction}
+                  keyHint={scenario.keyHint}
+                  onSwipeLeft={onDirectSwipeLeft}
+                  onSwipeRight={onDirectSwipeRight}
+                />
+              )}
+
+              {scenario.mechanic === 'swipe-right' && (
+                <SwipeTrack
+                  direction="right"
+                  label={scenario.shortAction}
+                  keyHint={scenario.keyHint}
+                  onSwipeLeft={onDirectSwipeLeft}
+                  onSwipeRight={onDirectSwipeRight}
+                />
+              )}
+
+              {scenario.mechanic === 'tap-rapid' && (
+                <button
+                  type="button"
+                  data-testid="action-tap"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.blur();
+                    onDirectTap();
+                  }}
+                  className="flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#b45309] hover:bg-[#c8600d] active:scale-95 text-[#fff9ee] border-2 border-[#f2cf75] shadow-[0_8px_24px_rgba(0,0,0,0.6)] cursor-pointer font-bold text-sm sm:text-base whitespace-nowrap"
+                >
+                  <TapBurstSvg />
+                  <span>{scenario.shortAction}</span>
+                  <span className="text-xs font-mono-num text-[#fde68a]">
+                    ({scenario.keyHint})
+                  </span>
+                </button>
+              )}
+
+              {scenario.mechanic === 'hold' && (
+                <button
+                  type="button"
+                  data-testid="action-hold"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    e.currentTarget.blur();
+                    onDirectHoldStart();
+                  }}
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    onDirectHoldEnd();
+                  }}
+                  onPointerCancel={(e) => {
+                    e.stopPropagation();
+                    onDirectHoldEnd();
+                  }}
+                  className={`flex items-center gap-2.5 px-7 py-3.5 rounded-lg border-2 shadow-[0_8px_24px_rgba(0,0,0,0.6)] cursor-pointer font-bold text-sm sm:text-base whitespace-nowrap transition-colors ${
+                    hud.isHolding
+                      ? 'bg-[#166534] border-[#86efac] text-[#f0fdf4] scale-[0.98]'
+                      : 'bg-[#881337] hover:bg-[#9f1239] border-[#f2cf75] text-[#fff6ec]'
+                  }`}
+                >
+                  <HoldRingSvg />
+                  <span>{hud.isHolding ? '¡SUJETANDO!' : scenario.shortAction}</span>
+                  <span className="text-xs font-mono-num text-[#fde68a]">
+                    ({scenario.keyHint})
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

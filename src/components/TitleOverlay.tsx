@@ -28,7 +28,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         <TitleCrestSvg className="w-[min(86vw,430px)] h-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.7)]" />
 
         <p className="mt-0.5 max-w-lg text-sm sm:text-base font-medium text-[#f7e9d3] hud-stroke-sm text-balance">
-          Reflejos de 4 segundos contra el cuñado, la abuela, la IA y el Rioja.
+          Caos navideño contra el cuñado, el perro, los plomos, la abuela y el Rioja.
         </p>
       </div>
 
@@ -78,7 +78,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
         {/* Single flat borderless inline control hint + crisp credit line */}
         <p className="text-[11px] sm:text-xs font-medium text-[#f5e6cf] hud-stroke-sm text-center">
-          Arrastra ←/→ · Pulsa rápido · Mantén · Teclas A / D / Espacio · P Pausa
+          Arrastra ←/→ · Pulsa rápido · Mantén · Teclas A / D / Espacio · 1-2-3 Mejoras · P Pausa
         </p>
         <p className="text-[11px] text-[#dfcaa9] hud-stroke-sm text-center">
           Project Mánager: Mario Arce · Asesor: Alberto · Un ejército de agentes de Antigravity

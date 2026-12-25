@@ -1,4 +1,49 @@
-import type { ScenarioDefinition, ScenarioId } from './types';
+import type { CrazyEventId, PowerUpId, ScenarioDefinition, ScenarioId } from './types';
+
+export interface PowerUpMeta {
+  id: PowerUpId;
+  name: string;
+  shortName: string;
+  description: string;
+  keyHint: string;
+  accentHex: string;
+}
+
+export const POWERUP_ORDER: PowerUpId[] = ['cafe_anis', 'taper_croquetas', 'zambomba_loca'];
+
+export const POWERUP_META: Record<PowerUpId, PowerUpMeta> = {
+  cafe_anis: {
+    id: 'cafe_anis',
+    name: 'Café con Anís',
+    shortName: 'Café Anís',
+    description: 'Frena el reloj y quita el mareo del vino',
+    keyHint: '1',
+    accentHex: '#d97706',
+  },
+  taper_croquetas: {
+    id: 'taper_croquetas',
+    name: 'Táper de Croquetas',
+    shortName: 'Croquetas',
+    description: '+1 Paciencia o Escudo si vas lleno',
+    keyHint: '2',
+    accentHex: '#15803d',
+  },
+  zambomba_loca: {
+    id: 'zambomba_loca',
+    name: 'Zambomba Loca',
+    shortName: 'Zambomba',
+    description: '¡Salva la ronda al instante y activa ×2 puntos!',
+    keyHint: '3',
+    accentHex: '#be185d',
+  },
+};
+
+export const CRAZY_EVENT_LABELS: Record<CrazyEventId, string> = {
+  fiesta: '¡MODO FIESTA! Confeti y props saltarines',
+  doble_puntos: '¡RONDA DORADA! Puntos ×2 en esta escena',
+  mesa_loca: '¡MESA BAILONA! Todos se han venido arriba',
+  apagon: '¡APAGÓN NAVIDEÑO! Solo alumbran las velas',
+};
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
   politica: {
@@ -10,7 +55,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'DESLIZA ←',
     keyHint: '← / A',
     mechanic: 'swipe-left',
-    baseDuration: 4.8,
+    baseDuration: 5.5,
     minLevel: 1,
     winQuips: [
       '¡Salvado! Se distrajo alabando el Rioja.',
@@ -33,9 +78,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'PULSA RÁPIDO',
     keyHint: 'CLIC / ESPACIO',
     mechanic: 'tap-rapid',
-    baseDuration: 4.9,
+    baseDuration: 5.6,
     minLevel: 1,
-    requiredTaps: 5,
+    requiredTaps: 4,
     winQuips: [
       '«¡Mmfph! ¡Mmmf!» Imposible hablar, abuela.',
       'Boca llena de canela: silencio estratégico.',
@@ -57,9 +102,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'MANTÉN PULSADO',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
-    baseDuration: 4.5,
+    baseDuration: 5.3,
     minLevel: 1,
-    holdTargetRatio: 0.56,
+    holdTargetRatio: 0.46,
     winQuips: [
       '¡Reflejos de sommelier! Ni una gota en el mantel.',
       '¡Copa salvada! La abuela ni se enteró.',
@@ -72,6 +117,194 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     ],
     accentHex: '#9f1239',
   },
+  gambas: {
+    id: 'gambas',
+    speaker: 'El Cuñado Hambriento',
+    character: 'cunado',
+    situation: 'Solo queda la última gamba a la plancha y el cuñado ya apunta el tenedor',
+    instruction: 'Pulsa rápido para pelar y zamparte la última gamba antes que él',
+    shortAction: '¡PELA LA GAMBA!',
+    keyHint: 'CLIC / ESPACIO',
+    mechanic: 'tap-rapid',
+    baseDuration: 5.5,
+    minLevel: 1,
+    requiredTaps: 4,
+    winQuips: [
+      '¡Gamba conquistada! El cuñado se quedó masticando limón.',
+      '¡Manos de mariscador profesional! Ni un bigote dejaste.',
+      '«¡Oye, que era la de la vergüenza!» ¡Pues ya voló!',
+    ],
+    failQuips: [
+      'El cuñado la cazó al vuelo y encima te chupó la cabeza delante.',
+      'Te manchaste la camisa blanca de caldo de marisco (-1 Paciencia)',
+      '«¡El que no corre, vuela, chaval!» Gamba perdida.',
+    ],
+    accentHex: '#ea580c',
+  },
+  perro_jamon: {
+    id: 'perro_jamon',
+    speaker: '¡Alerta Canina!',
+    character: 'mesa',
+    situation: 'El perro de tu prima ha puesto las patas en la mesa y va directo al jamón ibérico',
+    instruction: 'Desliza a la izquierda para salvar el plato de jamón a tiempo',
+    shortAction: 'SALVA EL JAMÓN ←',
+    keyHint: '← / A',
+    mechanic: 'swipe-left',
+    baseDuration: 5.3,
+    minLevel: 1,
+    winQuips: [
+      '¡Jamón 5J a salvo! El perro se conformó con una corteza de pan.',
+      '¡Reflejos de cortador maestro! Ni una loncha tocó el suelo.',
+      '«¡Toby, abajo!» Cena de 180€ salvada por los pelos.',
+    ],
+    failQuips: [
+      '¡Toby salió corriendo por el pasillo con media pata de bellota!',
+      'El perro cenó mejor que toda la familia junta (-1 Paciencia)',
+      '«¡Ay, pobrecito, déjale un trocito!» — ¡SE COMIÓ TODO EL PLATO!',
+    ],
+    accentHex: '#b45309',
+  },
+  loteria: {
+    id: 'loteria',
+    speaker: '¡Fiebre del Gordo!',
+    character: 'abuela',
+    situation: 'El tío jura que nos tocó la pedrea pero el décimo está debajo de la salsa de gambas',
+    instruction: 'Desliza a la izquierda para rescatar el décimo antes de que se emborrone',
+    shortAction: 'RESCATA DÉCIMO ←',
+    keyHint: '← / A',
+    mechanic: 'swipe-left',
+    baseDuration: 5.4,
+    minLevel: 1,
+    winQuips: [
+      '¡Décimo intacto! 20 eurazos de reintegro para repartir entre 14.',
+      '¡Rescate millonario! Bueno, da justo para los churros de mañana.',
+      'La abuela ya lo ha guardado en el monedero bajo llave.',
+    ],
+    failQuips: [
+      'El número ahora parece un mapa de manchas de aceite (-1 Paciencia)',
+      '«¡Nos habían tocado 100 euros y los has ahogado en alioli!»',
+      'Al final era el décimo del año pasado… pero el drama ya está montado.',
+    ],
+    accentHex: '#ca8a04',
+  },
+  cuentachistes: {
+    id: 'cuentachistes',
+    speaker: 'El Tío Paco',
+    character: 'tio',
+    situation: 'El tío arranca su chiste verde de 1998 con los sobrinos pequeños mirando',
+    instruction: 'Desliza a la derecha para subir la tele a tope y tapar el remate',
+    shortAction: 'SUBE LA TELE →',
+    keyHint: '→ / D',
+    mechanic: 'swipe-right',
+    baseDuration: 5.3,
+    minLevel: 1,
+    winQuips: [
+      '¡Volumen al 99! Raphael cantando «El Tamborilero» tapó el peligro.',
+      '¡Censura navideña magistral! Los niños ni se enteraron.',
+      'El tío se puso a bailar en vez de acabar el chiste.',
+    ],
+    failQuips: [
+      'Silencio sepulcral… y tu sobrino de 6 años preguntó «¿qué significa eso?»',
+      'La abuela se santiguó tres veces seguidas (-1 Paciencia)',
+      '«¡Paco, por Dios, que hay niños delante!»',
+    ],
+    accentHex: '#9333ea',
+  },
+  suegra_receta: {
+    id: 'suegra_receta',
+    speaker: 'La Abuela Chef',
+    character: 'abuela',
+    situation: 'Te preguntan delante de todos si este cordero está mejor que el de tu suegra',
+    instruction: 'Mantén pulsado para sonreír con diplomacia sin meterte en un jardín',
+    shortAction: 'SONRISA DIPLOMÁTICA',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 5.5,
+    minLevel: 1,
+    holdTargetRatio: 0.46,
+    winQuips: [
+      '«¡Cada uno tiene su toque magistral!» Premio Nobel de la Paz familiar.',
+      '¡Evasiva de embajador! Ambas cocineras sonríen satisfechas.',
+      'Sobreviviste a la pregunta trampa más peligrosa de España.',
+    ],
+    failQuips: [
+      'Dudaste medio segundo y se desató la Guerra Fría del horno.',
+      '«¡Ah, o sea que el mío está seco!» (-1 Paciencia)',
+      'Te quedaste sin repetir patatas panaderas hasta Reyes.',
+    ],
+    accentHex: '#c2410c',
+  },
+  plomos: {
+    id: 'plomos',
+    speaker: '¡Apagón Navideño!',
+    character: 'mesa',
+    situation: 'Horno, microondas y 400 luces del árbol a la vez: ¡acaban de saltar los plomos!',
+    instruction: 'Pulsa rápido para subir el diferencial a oscuras antes de que se enfríe todo',
+    shortAction: '¡SUBE LOS PLOMOS!',
+    keyHint: 'CLIC / ESPACIO',
+    mechanic: 'tap-rapid',
+    baseDuration: 5.5,
+    minLevel: 1,
+    requiredTaps: 5,
+    winQuips: [
+      '¡CLAC! ¡Hágase la luz! El cordero sigue crujiente y las luces brillan.',
+      '¡Electricista oficial de la Nochebuena! Aplausos en el salón.',
+      'Volvió la luz justo antes de que alguien se comiera una vela.',
+    ],
+    failQuips: [
+      'En la oscuridad el cuñado te pisó el pie y tiró el flan (-1 Paciencia)',
+      '«¿Quién ha enchufado la freidora de aire a la vez que el horno?»',
+      'Cenando a ciegas: acabas de untar turrón con paté.',
+    ],
+    accentHex: '#eab308',
+  },
+  cripto_primo: {
+    id: 'cripto_primo',
+    speaker: 'El Primo «Tiburón»',
+    character: 'cunado',
+    situation: 'Tu primo intenta meter los ahorros de la abuela en su «criptomoneda de turrón»',
+    instruction: 'Desliza a la derecha para esconder la libreta del banco y hablar de fútbol',
+    shortAction: 'CAMBIA DE TEMA →',
+    keyHint: '→ / D',
+    mechanic: 'swipe-right',
+    baseDuration: 5.2,
+    minLevel: 2,
+    winQuips: [
+      '¡Herencia a salvo! Ahora discuten sobre el penalti de 2014.',
+      '«¡Abuela, guarda el PIN!» Crisis financiera familiar desactivada.',
+      'El primo se distrajo explicando el fuera de juego.',
+    ],
+    failQuips: [
+      'La abuela casi compra 400 «PolvorónCoins» con la paga extra (-1 Paciencia)',
+      'Tu primo sacó un PowerPoint en la tablet encima de las nueces.',
+      '«¡Tío, hazme caso, esto sube hasta la luna antes de Nochevieja!»',
+    ],
+    accentHex: '#6366f1',
+  },
+  bingo: {
+    id: 'bingo',
+    speaker: '¡Bingo Familiar!',
+    character: 'abuela',
+    situation: '¡Se lía parda en el bingo porque el tío canta línea haciendo trampas con garbanzos!',
+    instruction: 'Mantén pulsado para sujetar tu cartón antes de que vuele la mesa',
+    shortAction: 'SUJETA EL CARTÓN',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 5.3,
+    minLevel: 2,
+    holdTargetRatio: 0.46,
+    winQuips: [
+      '¡VAR familiar! Revisaste el cartón: ¡el 22 no había salido, tramposo!',
+      '¡Cartón intacto y bote de 12 euros en monedas de 20 céntimos!',
+      'La abuela cantó «¡BINGO!» y volvió la paz mundial al salón.',
+    ],
+    failQuips: [
+      '¡Lluvia de garbanzos por todo el sofá! Adiós a tu cartón (-1 Paciencia)',
+      'El tío se llevó el bote de calderilla riéndose a carcajadas.',
+      '«¡Ese 69 estaba dado la vuelta, que yo lo vi!» Caos total.',
+    ],
+    accentHex: '#e11d48',
+  },
   novia_sobrino: {
     id: 'novia_sobrino',
     speaker: '¡Visita Sorpresa!',
@@ -81,9 +314,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'SUJETA A SU MADRE',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
-    baseDuration: 4.8,
+    baseDuration: 5.4,
     minLevel: 1,
-    holdTargetRatio: 0.56,
+    holdTargetRatio: 0.48,
     winQuips: [
       '¡Uff! Sujetaste a la madre del sobrino mientras él escapaba por la puerta.',
       '«¡Suéltame que solo le digo dos cosas!» Melena intacta, cena salvada.',
@@ -105,7 +338,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'ESCONDE TODO →',
     keyHint: '→ / D',
     mechanic: 'swipe-right',
-    baseDuration: 4.5,
+    baseDuration: 5.2,
     minLevel: 1,
     winQuips: [
       '«Buenas noches, agente, solo rezábamos antes del turrón.»',
@@ -128,7 +361,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'DESLIZA →',
     keyHint: '→ / D',
     mechanic: 'swipe-right',
-    baseDuration: 4.4,
+    baseDuration: 5.2,
     minLevel: 1,
     winQuips: [
       '¡Torre de porcelana a salvo! Te ganaste el postre doble.',
@@ -151,9 +384,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'MANTÉN «SHHH»',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
-    baseDuration: 4.5,
+    baseDuration: 5.2,
     minLevel: 2,
-    holdTargetRatio: 0.58,
+    holdTargetRatio: 0.48,
     winQuips: [
       '«Me llena de orgullo y satisfacción…» ¡Silencio logrado!',
       'Todos mirando la tele sin masticar. Milagro navideño.',
@@ -175,7 +408,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'DESLIZA ←',
     keyHint: '← / A',
     mechanic: 'swipe-left',
-    baseDuration: 4.2,
+    baseDuration: 5.0,
     minLevel: 2,
     winQuips: [
       '¡Prompt desviado! Ahora debate si el turrón blando es mejor.',
@@ -198,7 +431,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'DESLIZA →',
     keyHint: '→ / D',
     mechanic: 'swipe-right',
-    baseDuration: 4.2,
+    baseDuration: 5.0,
     minLevel: 2,
     winQuips: [
       '¡Desvío magistral! Lámpara intacta, brindis salvo.',
@@ -221,9 +454,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'PULSA RÁPIDO',
     keyHint: 'CLIC / ESPACIO',
     mechanic: 'tap-rapid',
-    baseDuration: 4.5,
+    baseDuration: 5.3,
     minLevel: 1,
-    requiredTaps: 6,
+    requiredTaps: 5,
     winQuips: [
       '¡CRAC! Corte limpio de maestro turronero.',
       '¡Partió a la primera! Aplausos en la mesa.',
@@ -245,9 +478,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'MANTÉN PULSADO',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
-    baseDuration: 4.3,
+    baseDuration: 5.1,
     minLevel: 2,
-    holdTargetRatio: 0.58,
+    holdTargetRatio: 0.48,
     winQuips: [
       '«¡Pero mira cómo beben!» Dignidad intacta.',
       'Sonrisa de acero inoxidable hasta el estribillo.',
@@ -269,9 +502,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'SILENCIA RÁPIDO',
     keyHint: 'CLIC / ESPACIO',
     mechanic: 'tap-rapid',
-    baseDuration: 4.1,
-    minLevel: 3,
-    requiredTaps: 7,
+    baseDuration: 4.9,
+    minLevel: 2,
+    requiredTaps: 5,
     winQuips: [
       '¡Modo avión activado! Nadie escuchó el «¡Feliz Navidad!»',
       'Silenciado al milímetro antes del audio de 4 minutos.',
@@ -293,7 +526,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'VOLANTAZO →',
     keyHint: '→ / D',
     mechanic: 'swipe-right',
-    baseDuration: 3.9,
+    baseDuration: 4.7,
     minLevel: 4,
     winQuips: [
       '¡Trazada de rally! Ni una croqueta tocó la alfombrilla.',
@@ -316,9 +549,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: 'FRENA Y SONRÍE',
     keyHint: 'MANTÉN CLIC / ESPACIO',
     mechanic: 'hold',
-    baseDuration: 4.1,
+    baseDuration: 4.9,
     minLevel: 4,
-    holdTargetRatio: 0.6,
+    holdTargetRatio: 0.5,
     winQuips: [
       '«Buenas noches, agente, solo comí polvorones y agua con gas.»',
       '¡Frenada impecable! Los papeles estaban justo donde debían.',
@@ -340,9 +573,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     shortAction: '¡SOPLA RÁPIDO!',
     keyHint: 'CLIC / ESPACIO',
     mechanic: 'tap-rapid',
-    baseDuration: 4.2,
+    baseDuration: 5.0,
     minLevel: 4,
-    requiredTaps: 7,
+    requiredTaps: 6,
     winQuips: [
       '¡PIIIIP! 0,00 — «Increíble tras esas copas de la abuela. ¡Puede continuar!»',
       '¡Prueba superada! El polvorón absorbió hasta el aroma del Rioja.',
@@ -361,8 +594,9 @@ export const OPENING_SCENARIO_ORDER: ScenarioId[] = [
   'politica',
   'polvoron',
   'vino',
+  'gambas',
   'novia_sobrino',
-  'policia',
+  'plomos',
 ];
 
 export const ROAD_TRIP_SEQUENCE: ScenarioId[] = [
@@ -375,6 +609,14 @@ export const ALL_SCENARIO_IDS: ScenarioId[] = [
   'politica',
   'polvoron',
   'vino',
+  'gambas',
+  'perro_jamon',
+  'loteria',
+  'cuentachistes',
+  'suegra_receta',
+  'plomos',
+  'cripto_primo',
+  'bingo',
   'novia_sobrino',
   'policia',
   'platos',
@@ -405,11 +647,11 @@ export interface SpeedTierConfig {
 }
 
 export const SPEED_TIERS: SpeedTierConfig[] = [
-  { tier: 1, minCleared: 0, multiplier: 1.0, levelName: 'Nivel 1 · Entrantes', banner: '' },
-  { tier: 2, minCleared: 3, multiplier: 1.18, levelName: 'Nivel 2 · Postres y Discurso', banner: '¡NIVEL 2: MÁS RÁPIDO!' },
-  { tier: 3, minCleared: 6, multiplier: 1.38, levelName: 'Nivel 3 · Debates e IA', banner: '¡NIVEL 3: SE CALIENTA LA MESA!' },
-  { tier: 4, minCleared: 9, multiplier: 1.56, levelName: 'Nivel 4 · Vuelta a Casa y Guardia Civil', banner: '¡NIVEL 4: VIAJE DE VUELTA!' },
-  { tier: 5, minCleared: 13, multiplier: 1.82, levelName: 'Nivel 5 · Control Extremo de Madrugada', banner: '¡NIVEL 5: CAOS TOTAL!' },
+  { tier: 1, minCleared: 0, multiplier: 1.0, levelName: 'Nivel 1 · Entrantes y Marisco', banner: '' },
+  { tier: 2, minCleared: 3, multiplier: 1.1, levelName: 'Nivel 2 · Plomos, Bingo y Postres', banner: '¡NIVEL 2: SE ANIMA LA MESA!' },
+  { tier: 3, minCleared: 6, multiplier: 1.22, levelName: 'Nivel 3 · Debates, Cripto e IA', banner: '¡NIVEL 3: LOCURA NAVIDEÑA!' },
+  { tier: 4, minCleared: 9, multiplier: 1.34, levelName: 'Nivel 4 · Vuelta a Casa y Guardia Civil', banner: '¡NIVEL 4: VIAJE DE VUELTA!' },
+  { tier: 5, minCleared: 13, multiplier: 1.48, levelName: 'Nivel 5 · Madrugada Legendaria', banner: '¡NIVEL 5: DESCONTROL TOTAL!' },
 ];
 
 export function getSpeedTierConfig(roundsCleared: number): SpeedTierConfig {
@@ -429,7 +671,7 @@ export function getSurvivalRank(roundsCleared: number): {
   if (roundsCleared >= 15) {
     return {
       title: 'Leyenda de Nochebuena',
-      subtitle: 'Sobreviviste al cuñado, a la policía, a la abuela y al control de la Guardia Civil.',
+      subtitle: 'Sobreviviste al apagón, a las gambas, a la policía, a la abuela y a la Guardia Civil.',
     };
   }
   if (roundsCleared >= 10) {
@@ -441,17 +683,17 @@ export function getSurvivalRank(roundsCleared: number): {
   if (roundsCleared >= 6) {
     return {
       title: 'Superviviente del Turrón',
-      subtitle: 'Llegaste hasta las copas y la visita sorpresa con el mantel casi intacto.',
+      subtitle: 'Salvaste el jamón del perro, los plomos y el bingo familiar con honores.',
     };
   }
   if (roundsCleared >= 3) {
     return {
       title: 'Sobrino Diplomático',
-      subtitle: 'Aguantaste los entrantes, pero el vino de la abuela hizo estragos.',
+      subtitle: 'Aguantaste los entrantes y las gambas, pero el vino de la abuela hizo estragos.',
     };
   }
   return {
     title: 'Víctima del Entrante',
-    subtitle: 'Caíste antes de los postres. El año que viene, siéntate junto a la puerta.',
+    subtitle: 'Caíste antes de los postres. El año que viene, usa el Café con Anís.',
   };
 }

@@ -1,18 +1,24 @@
 import {
   ALL_SCENARIO_IDS,
+  CRAZY_EVENT_LABELS,
   GRANDMA_WINE_QUIPS,
   OPENING_SCENARIO_ORDER,
+  POWERUP_META,
+  POWERUP_ORDER,
   ROAD_TRIP_SEQUENCE,
   SCENARIOS,
   getSpeedTierConfig,
   getSurvivalRank,
 } from './scenarios';
 import type {
+  CrazyEventId,
   GamePhase,
   HudSnapshot,
   OutcomeKind,
   PhysicsTrigger,
   PlayerInputEvent,
+  PowerUpId,
+  PowerUpInventory,
   RoundPhase,
   RunSummary,
   ScenarioDefinition,
@@ -28,11 +34,13 @@ export interface EngineOptions {
   onSaveBest?: (bestScore: number, bestRounds: number) => void;
 }
 
-const INTRO_DELAY = 0.28;
+const INTRO_DELAY = 0.25;
 const RESOLVED_DELAY = 1.05;
-const MIN_ROUND_DURATION = 2.3;
-const SPEED_BANNER_DURATION = 1.5;
-const TIPSY_BASE_DURATION = 4.6;
+const MIN_ROUND_DURATION = 2.9;
+const SPEED_BANNER_DURATION = 1.6;
+const POWERUP_BANNER_DURATION = 1.9;
+const TIPSY_BASE_DURATION = 4.2;
+const MAX_POWERUP_STACK = 3;
 
 export class SobremesaEngine {
   private phase: GamePhase = 'title';
@@ -50,7 +58,7 @@ export class SobremesaEngine {
 
   private speedMultiplier = 1.0;
   private speedTier = 1;
-  private levelName = 'Nivel 1 · Entrantes';
+  private levelName = getSpeedTierConfig(0).levelName;
   private speedBanner: string | null = null;
   private speedBannerTimer = 0;
 
@@ -63,18 +71,33 @@ export class SobremesaEngine {
   private tipsyShiftY = 0;
   private tipsyShuffleTimer = 0;
 
+  // Mejoras (Power-Ups) & Crazy Fiesta Modifiers
+  private powerUps: PowerUpInventory = {
+    cafe_anis: 1,
+    taper_croquetas: 1,
+    zambomba_loca: 1,
+  };
+  private slowMoActive = false;
+  private shieldActive = false;
+  private doublePointsRounds = 0;
+  private powerUpBanner: string | null = null;
+  private powerUpBannerTimer = 0;
+  private crazyEvent: CrazyEventId | null = null;
+  private crazyEventBanner: string | null = null;
+  private rewardCursor = 0;
+
   private currentScenario: ScenarioDefinition | null = null;
   private lastScenarioId: ScenarioId | null = null;
   private roadTripQueueIndex = 0;
-  private roundDuration = 4.8;
-  private timeRemaining = 4.8;
+  private roundDuration = 5.5;
+  private timeRemaining = 5.5;
   private phaseTimer = 0;
 
   private tapsDone = 0;
-  private tapsRequired = 5;
+  private tapsRequired = 4;
   private isHolding = false;
   private holdAccumulated = 0;
-  private holdTargetSeconds = 2.2;
+  private holdTargetSeconds = 2.1;
   private progress = 0;
 
   private outcome: OutcomeKind = 'none';
@@ -87,7 +110,7 @@ export class SobremesaEngine {
   private pendingTriggers: PhysicsTrigger[] = [];
 
   constructor(options: EngineOptions = {}) {
-    this.maxLives = options.maxLives ?? 3;
+    this.maxLives = options.maxLives ?? 4;
     this.lives = this.maxLives;
     this.wineInterval = options.wineInterval ?? 3;
     this.bestScore = options.initialBestScore ?? 0;
@@ -122,6 +145,21 @@ export class SobremesaEngine {
     this.tipsyShiftY = 0;
     this.tipsyShuffleTimer = 0;
 
+    // Start every run with 1 charge of each festive Mejora so players can play wild right away!
+    this.powerUps = {
+      cafe_anis: 1,
+      taper_croquetas: 1,
+      zambomba_loca: 1,
+    };
+    this.slowMoActive = false;
+    this.shieldActive = false;
+    this.doublePointsRounds = 0;
+    this.powerUpBanner = null;
+    this.powerUpBannerTimer = 0;
+    this.crazyEvent = null;
+    this.crazyEventBanner = null;
+    this.rewardCursor = 0;
+
     this.lastScenarioId = null;
     this.roadTripQueueIndex = 0;
     this.summary = null;
@@ -145,6 +183,12 @@ export class SobremesaEngine {
     this.tipsyBanner = null;
     this.tipsyShiftX = 0;
     this.tipsyShiftY = 0;
+    this.slowMoActive = false;
+    this.shieldActive = false;
+    this.doublePointsRounds = 0;
+    this.powerUpBanner = null;
+    this.crazyEvent = null;
+    this.crazyEventBanner = null;
     this.summary = null;
     this.pendingTriggers.push({ type: 'game-reset' });
     return this.flushTriggers();
@@ -161,6 +205,73 @@ export class SobremesaEngine {
     if (this.phase === 'paused') {
       this.phase = 'playing';
     }
+  }
+
+  public usePowerUp(id: PowerUpId): PhysicsTrigger[] {
+    if (this.phase !== 'playing' || !this.currentScenario) {
+      return [];
+    }
+    if (this.powerUps[id] <= 0) {
+      return [];
+    }
+
+    if (id === 'cafe_anis') {
+      // Prevent wasting if slowMo is already active and player isn't tipsy
+      if (this.slowMoActive && this.tipsyRemaining <= 0) {
+        return [];
+      }
+      this.powerUps.cafe_anis -= 1;
+      this.slowMoActive = true;
+      this.tipsyRemaining = 0;
+      this.tipsyBanner = null;
+      this.tipsyShiftX = 0;
+      this.tipsyShiftY = 0;
+      const label = '☕ Café con Anís: ¡Reloj frenado y mareo fuera!';
+      this.powerUpBanner = label;
+      this.powerUpBannerTimer = POWERUP_BANNER_DURATION;
+      this.pendingTriggers.push({ type: 'powerup-used', powerUpId: id, label });
+      return this.flushTriggers();
+    }
+
+    if (id === 'taper_croquetas') {
+      if (this.lives >= this.maxLives && this.shieldActive) {
+        return [];
+      }
+      this.powerUps.taper_croquetas -= 1;
+      this.score += 120;
+      let label: string;
+      if (this.lives < this.maxLives) {
+        this.lives = Math.min(this.maxLives, this.lives + 1);
+        label = '🥟 Táper de Croquetas: ¡+1 Paciencia y +120 pts!';
+      } else {
+        this.shieldActive = true;
+        label = '🛡️ Táper de Croquetas: ¡Escudo contra el próximo drama!';
+      }
+      this.powerUpBanner = label;
+      this.powerUpBannerTimer = POWERUP_BANNER_DURATION;
+      this.pendingTriggers.push({ type: 'powerup-used', powerUpId: id, label });
+      return this.flushTriggers();
+    }
+
+    if (id === 'zambomba_loca') {
+      if (this.roundPhase === 'resolved') {
+        return [];
+      }
+      this.powerUps.zambomba_loca -= 1;
+      if (this.roundPhase === 'intro') {
+        this.roundPhase = 'active';
+      }
+      this.doublePointsRounds = Math.min(4, this.doublePointsRounds + 2);
+      const label = '💃 ¡ZAMBOMBA LOCA! Ronda salvada y ×2 puntos';
+      this.powerUpBanner = label;
+      this.powerUpBannerTimer = POWERUP_BANNER_DURATION;
+      this.pendingTriggers.push({ type: 'powerup-used', powerUpId: id, label });
+      this.progress = 1;
+      this.resolveRoundWin(true);
+      return this.flushTriggers();
+    }
+
+    return [];
   }
 
   public handleInput(event: PlayerInputEvent): PhysicsTrigger[] {
@@ -249,12 +360,19 @@ export class SobremesaEngine {
       }
     }
 
+    if (this.powerUpBannerTimer > 0) {
+      this.powerUpBannerTimer = Math.max(0, this.powerUpBannerTimer - dt);
+      if (this.powerUpBannerTimer === 0) {
+        this.powerUpBanner = null;
+      }
+    }
+
     // Tick down Grandma's wine tipsy blur & moving controls effect
     if (this.tipsyRemaining > 0) {
       this.tipsyRemaining = Math.max(0, this.tipsyRemaining - dt);
       this.tipsyShuffleTimer -= dt;
       if (this.tipsyShuffleTimer <= 0 && this.tipsyRemaining > 0.35) {
-        this.tipsyShuffleTimer = 1.35;
+        this.tipsyShuffleTimer = 1.45;
         this.pickTipsyButtonOffset();
       }
       if (this.tipsyRemaining === 0) {
@@ -273,7 +391,9 @@ export class SobremesaEngine {
     }
 
     if (this.roundPhase === 'active' && this.currentScenario) {
-      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      // Café con Anís slows down the round fuse dramatically while letting hold progress fill at full speed!
+      const timerScale = this.slowMoActive ? 0.42 : 1.0;
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt * timerScale);
 
       if (this.currentScenario.mechanic === 'hold') {
         if (this.isHolding) {
@@ -282,7 +402,8 @@ export class SobremesaEngine {
             this.holdAccumulated + dt,
           );
         } else {
-          this.holdAccumulated = Math.max(0, this.holdAccumulated - dt * 0.45);
+          // Forgiving gentle decay when released
+          this.holdAccumulated = Math.max(0, this.holdAccumulated - dt * 0.25);
         }
 
         this.progress = Math.min(1, this.holdAccumulated / this.holdTargetSeconds);
@@ -342,6 +463,14 @@ export class SobremesaEngine {
       tipsyBanner: this.tipsyBanner,
       tipsyShiftX: this.tipsyShiftX,
       tipsyShiftY: this.tipsyShiftY,
+      powerUps: { ...this.powerUps },
+      slowMoActive: this.slowMoActive,
+      shieldActive: this.shieldActive,
+      doublePointsRounds: this.doublePointsRounds,
+      partyMode: this.streak >= 3,
+      powerUpBanner: this.powerUpBanner,
+      crazyEvent: this.crazyEvent,
+      crazyEventBanner: this.crazyEventBanner,
       scenario: this.currentScenario,
       progress: this.progress,
       isHolding: this.isHolding,
@@ -368,7 +497,7 @@ export class SobremesaEngine {
       return SCENARIOS[roadId];
     }
 
-    // Unlock progressively harder/funnier scenarios by level tier
+    // Unlock progressively wilder scenarios by level tier
     const unlocked = ALL_SCENARIO_IDS.filter((id) => {
       const def = SCENARIOS[id];
       return (def.minLevel ?? 1) <= this.speedTier && id !== this.lastScenarioId;
@@ -379,20 +508,20 @@ export class SobremesaEngine {
   }
 
   private pickTipsyButtonOffset(): void {
-    // Pick a noticeable but on-screen-safe offset (-1..1) so buttons playfully dodge the dizzy player
+    // Playful, gentler on-screen-safe wobble so the dizzy controls are funny rather than punishing
     const signX = this.tipsyShiftX >= 0 ? -1 : 1;
-    const magX = 0.55 + this.rng() * 0.45;
-    const magY = -0.35 - this.rng() * 0.65; // upward shift over lower table so it never leaves viewport
+    const magX = 0.42 + this.rng() * 0.38;
+    const magY = -0.22 - this.rng() * 0.45;
     this.tipsyShiftX = signX * magX;
     this.tipsyShiftY = magY;
   }
 
   private triggerGrandmaWine(): void {
     this.wineCups += 1;
-    const duration = Math.min(7.0, TIPSY_BASE_DURATION + (this.wineCups - 1) * 0.65);
+    const duration = Math.min(6.2, TIPSY_BASE_DURATION + (this.wineCups - 1) * 0.45);
     this.tipsyDuration = duration;
     this.tipsyRemaining = duration;
-    this.tipsyShuffleTimer = 1.25;
+    this.tipsyShuffleTimer = 1.35;
     const quip = GRANDMA_WINE_QUIPS[(this.wineCups - 1) % GRANDMA_WINE_QUIPS.length];
     this.tipsyBanner = quip;
     this.pickTipsyButtonOffset();
@@ -405,6 +534,53 @@ export class SobremesaEngine {
     });
   }
 
+  private awardPowerUpDrop(): void {
+    // Prioritize Táper de Croquetas when below max patience, otherwise cycle through all 3 Mejoras
+    let chosen: PowerUpId;
+    if (this.lives < this.maxLives && this.powerUps.taper_croquetas < MAX_POWERUP_STACK) {
+      chosen = 'taper_croquetas';
+    } else {
+      const candidate = POWERUP_ORDER[this.rewardCursor % POWERUP_ORDER.length];
+      this.rewardCursor += 1;
+      chosen =
+        this.powerUps[candidate] < MAX_POWERUP_STACK
+          ? candidate
+          : POWERUP_ORDER.find((id) => this.powerUps[id] < MAX_POWERUP_STACK) ?? candidate;
+    }
+
+    if (this.powerUps[chosen] < MAX_POWERUP_STACK) {
+      this.powerUps[chosen] += 1;
+      const meta = POWERUP_META[chosen];
+      const label = `🎁 ¡Mejora ganada! +1 ${meta.name}`;
+      this.powerUpBanner = label;
+      this.powerUpBannerTimer = POWERUP_BANNER_DURATION;
+      this.pendingTriggers.push({
+        type: 'powerup-earned',
+        powerUpId: chosen,
+        label,
+      });
+    }
+  }
+
+  private rollCrazyEvent(scenarioId: ScenarioId): CrazyEventId | null {
+    if (scenarioId === 'plomos') {
+      return 'apagon';
+    }
+    if (
+      scenarioId === 'vuelta_casa' ||
+      scenarioId === 'guardia_civil' ||
+      scenarioId === 'alcoholemia' ||
+      this.roundNumber < 4
+    ) {
+      return null;
+    }
+    const roll = this.rng();
+    if (roll < 0.16) return 'doble_puntos';
+    if (roll < 0.30) return 'mesa_loca';
+    if (roll < 0.42) return 'fiesta';
+    return null;
+  }
+
   private beginNextRound(forcedScenarioId?: ScenarioId): void {
     const scenario =
       forcedScenarioId && SCENARIOS[forcedScenarioId]
@@ -413,6 +589,7 @@ export class SobremesaEngine {
     this.roundNumber += 1;
     this.currentScenario = scenario;
     this.lastScenarioId = scenario.id;
+    this.slowMoActive = false;
 
     const scaledDuration = Math.max(
       MIN_ROUND_DURATION,
@@ -421,25 +598,36 @@ export class SobremesaEngine {
     this.roundDuration = scaledDuration;
     this.timeRemaining = scaledDuration;
     this.roundPhase = 'intro';
-    this.phaseTimer = Math.max(0.18, INTRO_DELAY / this.speedMultiplier);
+    this.phaseTimer = Math.max(0.16, INTRO_DELAY / this.speedMultiplier);
 
     this.tapsDone = 0;
-    const extraTaps = this.speedTier >= 5 ? 3 : this.speedTier >= 4 ? 2 : this.speedTier >= 2 ? 1 : 0;
-    // Breathalyzer gets hilariously harder for every wine cup Grandma poured you!
-    const winePenaltyTaps = scenario.id === 'alcoholemia' ? Math.min(4, this.wineCups) : 0;
-    this.tapsRequired = (scenario.requiredTaps ?? 5) + extraTaps + winePenaltyTaps;
+    const extraTaps = this.speedTier >= 5 ? 2 : this.speedTier >= 3 ? 1 : 0;
+    // Breathalyzer gets fun extra puffs for Grandma's wine, capped kindly at +2
+    const winePenaltyTaps = scenario.id === 'alcoholemia' ? Math.min(2, this.wineCups) : 0;
+    this.tapsRequired = (scenario.requiredTaps ?? 4) + extraTaps + winePenaltyTaps;
 
     this.isHolding = false;
     this.holdAccumulated = 0;
     this.holdTargetSeconds = Math.max(
-      1.05,
-      scaledDuration * (scenario.holdTargetRatio ?? 0.56),
+      0.95,
+      scaledDuration * (scenario.holdTargetRatio ?? 0.47),
     );
     this.progress = 0;
     this.outcome = 'none';
     this.outcomeQuip = '';
 
-    // If still tipsy entering a new round, shift buttons to a fresh spot!
+    // Roll a wild festive modifier for extra Spanish Nochebuena chaos!
+    this.crazyEvent = this.rollCrazyEvent(scenario.id);
+    this.crazyEventBanner = this.crazyEvent ? CRAZY_EVENT_LABELS[this.crazyEvent] : null;
+    if (this.crazyEvent) {
+      this.pendingTriggers.push({
+        type: 'crazy-event',
+        eventId: this.crazyEvent,
+        label: CRAZY_EVENT_LABELS[this.crazyEvent],
+      });
+    }
+
+    // If still tipsy entering a new round, shift buttons gently
     if (this.tipsyRemaining > 0.35) {
       this.pickTipsyButtonOffset();
     }
@@ -448,10 +636,11 @@ export class SobremesaEngine {
       type: 'round-start',
       scenarioId: scenario.id,
       speedMultiplier: this.speedMultiplier,
+      crazyEvent: this.crazyEvent,
     });
   }
 
-  private resolveRoundWin(): void {
+  private resolveRoundWin(viaZambomba = false): void {
     if (!this.currentScenario || this.roundPhase === 'resolved') return;
 
     this.roundsCleared += 1;
@@ -463,24 +652,36 @@ export class SobremesaEngine {
     const speedRatio = this.roundDuration > 0 ? this.timeRemaining / this.roundDuration : 0;
     const basePoints = 100;
     const reflexBonus = Math.round(speedRatio * 60);
-    const streakBonus = Math.min(140, (this.streak - 1) * 20);
+    const streakBonus = Math.min(160, (this.streak - 1) * 25);
     const tierBonus = (this.speedTier - 1) * 30;
-    const tipsyBonus = this.tipsyRemaining > 0 ? 40 : 0; // Bonus for surviving while dizzy!
-    this.score += basePoints + reflexBonus + streakBonus + tierBonus + tipsyBonus;
+    const tipsyBonus = this.tipsyRemaining > 0 ? 50 : 0;
+    const partyBonus = this.streak >= 3 ? 40 : 0;
+    const isDouble = this.doublePointsRounds > 0 || this.crazyEvent === 'doble_puntos';
+    const multiplier = isDouble ? 2 : 1;
+
+    this.score += (basePoints + reflexBonus + streakBonus + tierBonus + tipsyBonus + partyBonus) * multiplier;
+
+    if (!viaZambomba && this.doublePointsRounds > 0) {
+      this.doublePointsRounds = Math.max(0, this.doublePointsRounds - 1);
+    }
 
     this.outcome = 'win';
-    this.outcomeQuip = this.pickQuip(this.currentScenario.winQuips);
+    this.outcomeQuip = viaZambomba
+      ? '¡ZAMBOMBAZO MAESTRO! Toda la mesa se puso a bailar y el problema voló.'
+      : this.pickQuip(this.currentScenario.winQuips);
     this.roundPhase = 'resolved';
-    this.phaseTimer = Math.max(0.72, RESOLVED_DELAY / Math.sqrt(this.speedMultiplier));
+    this.phaseTimer = Math.max(0.75, RESOLVED_DELAY / Math.sqrt(this.speedMultiplier));
     this.isHolding = false;
+    this.slowMoActive = false;
 
     this.pendingTriggers.push({
       type: 'round-win',
       scenarioId: this.currentScenario.id,
       streak: this.streak,
+      partyMode: this.streak >= 3 || viaZambomba,
     });
 
-    // Check difficulty level / tempo escalation (plus continuous endless speed ramp!)
+    // Check difficulty level / tempo escalation (gentler & smoother endless ramp!)
     const nextTier = getSpeedTierConfig(this.roundsCleared);
     if (nextTier.tier > this.speedTier) {
       this.speedTier = nextTier.tier;
@@ -495,8 +696,12 @@ export class SobremesaEngine {
         levelName: nextTier.levelName,
       });
     } else if (this.roundsCleared >= 14) {
-      // Keep increasing pressure even beyond Level 5!
-      this.speedMultiplier = Math.min(2.35, Number((this.speedMultiplier + 0.045).toFixed(3)));
+      this.speedMultiplier = Math.min(1.85, Number((this.speedMultiplier + 0.03).toFixed(3)));
+    }
+
+    // Award a new festive Mejora every 2 cleared rounds!
+    if (this.roundsCleared % 2 === 0) {
+      this.awardPowerUpDrop();
     }
 
     // Grandma refills your wine every `wineInterval` cleared rounds!
@@ -508,6 +713,22 @@ export class SobremesaEngine {
   private resolveRoundFail(reason: 'timeout' | 'wrong-input'): void {
     if (!this.currentScenario || this.roundPhase === 'resolved') return;
 
+    // Golden Croquetas Shield absorbs a mistake without losing Patience!
+    if (this.shieldActive) {
+      this.shieldActive = false;
+      this.outcome = 'win';
+      this.outcomeQuip = '🛡️ ¡Escudo de croquetas! La abuela te tapó el fallo y no pierdes paciencia.';
+      this.roundPhase = 'resolved';
+      this.phaseTimer = 1.05;
+      this.isHolding = false;
+      this.slowMoActive = false;
+      this.pendingTriggers.push({
+        type: 'shield-saved',
+        scenarioId: this.currentScenario.id,
+      });
+      return;
+    }
+
     this.lives = Math.max(0, this.lives - 1);
     this.streak = 0;
     this.outcome = 'fail';
@@ -515,6 +736,7 @@ export class SobremesaEngine {
     this.roundPhase = 'resolved';
     this.phaseTimer = this.lives <= 0 ? 0.65 : 1.05;
     this.isHolding = false;
+    this.slowMoActive = false;
 
     this.pendingTriggers.push({
       type: 'round-fail',
@@ -529,6 +751,9 @@ export class SobremesaEngine {
     this.tipsyBanner = null;
     this.tipsyShiftX = 0;
     this.tipsyShiftY = 0;
+    this.slowMoActive = false;
+    this.crazyEvent = null;
+    this.crazyEventBanner = null;
 
     const finalScore = Math.round(this.score);
     const isNewRecord = finalScore > this.bestScore && finalScore > 0;

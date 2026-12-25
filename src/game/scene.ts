@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as CANNON from 'cannon-es';
-import type { GamePhase, PhysicsTrigger, ScenarioId } from './types';
+import type { CrazyEventId, GamePhase, PhysicsTrigger, ScenarioId } from './types';
 import { createTableTextures, type TableTextureSet } from './textures';
 import {
   buildCandelabraMesh,
@@ -99,6 +99,9 @@ export class SobremesaScene {
   private readonly roadAmbientLight: THREE.PointLight;
   private readonly candelabra: CandelabraRig;
   private readonly candleLight: THREE.PointLight;
+  private readonly hemiLight: THREE.HemisphereLight;
+  private readonly keyLight: THREE.DirectionalLight;
+  private readonly rimLight: THREE.DirectionalLight;
 
   // Zero-GC pooled particle system
   private readonly particleCapacity = 160;
@@ -139,6 +142,10 @@ export class SobremesaScene {
   private roadOutcome: 'active' | 'win' | 'fail' | 'idle' = 'idle';
   private roadSteerTarget = 0;
   private breathProgress = 0;
+  private activeCrazyEvent: CrazyEventId | null = null;
+  private blackoutActive = false;
+  private partyBurstTimer = 0;
+  private crazyHopTimer = 0;
 
   private frameId = 0;
   private disposed = false;
@@ -190,26 +197,26 @@ export class SobremesaScene {
     this.textures = createTableTextures(this.renderer.capabilities.getMaxAnisotropy());
 
     // 3-Point Warm Candlelight + Cool Fill Lighting Rig
-    const hemi = new THREE.HemisphereLight(0x8899cc, 0x3b1f14, 0.65);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0x8899cc, 0x3b1f14, 0.65);
+    this.scene.add(this.hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffdca8, 1.9);
-    keyLight.position.set(2.8, 5.2, 3.1);
-    keyLight.castShadow = !this.isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.left = -3.2;
-    keyLight.shadow.camera.right = 3.2;
-    keyLight.shadow.camera.top = 3.2;
-    keyLight.shadow.camera.bottom = -3.2;
-    keyLight.shadow.camera.near = 0.5;
-    keyLight.shadow.camera.far = 14;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
-    this.scene.add(keyLight);
+    this.keyLight = new THREE.DirectionalLight(0xffdca8, 1.9);
+    this.keyLight.position.set(2.8, 5.2, 3.1);
+    this.keyLight.castShadow = !this.isSoftwareGl;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.camera.left = -3.2;
+    this.keyLight.shadow.camera.right = 3.2;
+    this.keyLight.shadow.camera.top = 3.2;
+    this.keyLight.shadow.camera.bottom = -3.2;
+    this.keyLight.shadow.camera.near = 0.5;
+    this.keyLight.shadow.camera.far = 14;
+    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.normalBias = 0.02;
+    this.scene.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xf6b779, 0.85);
-    rimLight.position.set(-3.2, 3.4, -3.5);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0xf6b779, 0.85);
+    this.rimLight.position.set(-3.2, 3.4, -3.5);
+    this.scene.add(this.rimLight);
 
     this.candleLight = new THREE.PointLight(0xffa94d, 3.2, 7.5, 1.6);
     this.candleLight.position.set(0, 1.05, -0.78);
@@ -604,6 +611,7 @@ export class SobremesaScene {
         break;
 
       case 'round-start':
+        this.activeCrazyEvent = trigger.crazyEvent ?? null;
         this.setupScenarioPhysics(trigger.scenarioId, trigger.speedMultiplier);
         break;
 
@@ -616,11 +624,18 @@ export class SobremesaScene {
         break;
 
       case 'round-win':
-        this.handleWinVisual(trigger.scenarioId);
+        this.handleWinVisual(trigger.scenarioId, trigger.partyMode);
         break;
 
       case 'round-fail':
         this.handleFailVisual(trigger.scenarioId);
+        break;
+
+      case 'shield-saved':
+        this.hitstopTimer = 0.04;
+        this.blackoutActive = false;
+        this.spawnBurst(new THREE.Vector3(0, 0.72, 0.35), 26, 0x4ade80, 2.5, 4.2);
+        this.spawnBurst(new THREE.Vector3(0, 0.72, 0.35), 14, 0xf6c959, 2.2, 3.8);
         break;
 
       case 'speed-up':
@@ -635,6 +650,36 @@ export class SobremesaScene {
         this.playerGlassRig.setFill(this.playerFillLevel);
         this.spawnBurst(new THREE.Vector3(0.46, 0.56, 0.86), 24, 0x99122b, 1.9, 7.5);
         this.trauma = Math.min(1, this.trauma + 0.3);
+        break;
+
+      case 'powerup-used':
+        if (trigger.powerUpId === 'cafe_anis') {
+          this.tipsyTimer = 0;
+          this.spawnBurst(new THREE.Vector3(0, 0.65, 0.3), 24, 0xf59e0b, 2.4, 3.5);
+        } else if (trigger.powerUpId === 'taper_croquetas') {
+          this.spawnBurst(new THREE.Vector3(0, 0.65, 0.3), 24, 0x22c55e, 2.4, 4.0);
+        } else if (trigger.powerUpId === 'zambomba_loca') {
+          this.partyBurstTimer = 1.4;
+          this.trauma = Math.min(1, this.trauma + 0.32);
+          // Joyful fiesta prop dance!
+          for (const p of this.props) {
+            p.body.velocity.y += 1.4 + Math.random() * 1.1;
+            p.body.angularVelocity.y += (Math.random() - 0.5) * 9;
+          }
+          this.spawnBurst(new THREE.Vector3(-0.6, 0.85, 0.1), 20, 0xf472b6, 3.1, 4.2);
+          this.spawnBurst(new THREE.Vector3(0.6, 0.85, 0.1), 20, 0xfacc15, 3.1, 4.2);
+          this.spawnBurst(new THREE.Vector3(0, 0.95, -0.2), 18, 0x38bdf8, 3.0, 4.0);
+        }
+        break;
+
+      case 'powerup-earned':
+        this.spawnBurst(new THREE.Vector3(0, 0.85, 0.25), 16, 0xfde047, 2.2, 3.2);
+        break;
+
+      case 'crazy-event':
+        if (trigger.eventId === 'fiesta' || trigger.eventId === 'doble_puntos') {
+          this.spawnBurst(new THREE.Vector3(0, 0.95, 0), 22, 0xfacc15, 2.8, 3.8);
+        }
         break;
     }
   }
@@ -670,6 +715,10 @@ export class SobremesaScene {
     this.roadOutcome = 'idle';
     this.roadSteerTarget = 0;
     this.breathProgress = 0;
+    this.activeCrazyEvent = null;
+    this.blackoutActive = false;
+    this.partyBurstTimer = 0;
+    this.crazyHopTimer = 0;
     this.roadTrip.root.visible = false;
     this.policeBlueLight.intensity = 0;
     this.roadAmbientLight.intensity = 0;
@@ -722,9 +771,25 @@ export class SobremesaScene {
     } else if (scenarioId === 'turron') {
       this.restoreKeyProp(this.turronLeftProp);
       this.restoreKeyProp(this.turronRightProp);
-    } else if (scenarioId === 'villancico') {
+    } else if (scenarioId === 'villancico' || scenarioId === 'bingo') {
       this.restoreKeyProp(this.tambourineProp);
       this.tambourineBeatTimer = 0;
+    } else if (scenarioId === 'plomos') {
+      this.blackoutActive = true;
+      this.spawnBurst(new THREE.Vector3(0, 1.1, -0.8), 18, 0xfacc15, 2.4, 5.5);
+      this.trauma = Math.min(1, this.trauma + 0.25);
+    } else if (scenarioId === 'gambas' || scenarioId === 'perro_jamon' || scenarioId === 'loteria') {
+      this.polvoronProps.forEach((p) => this.restoreKeyProp(p));
+      this.spawnBurst(
+        new THREE.Vector3(0.06, 0.28, 0.14),
+        14,
+        scenarioId === 'gambas' ? 0xf97316 : scenarioId === 'loteria' ? 0xfacc15 : 0xdc2626,
+        2.0,
+        5.5,
+      );
+      if (scenarioId === 'perro_jamon') {
+        this.trauma = Math.min(1, this.trauma + 0.2);
+      }
     } else if (scenarioId === 'novia_sobrino') {
       this.surpriseVisitOutcome = 'active';
       this.wifeLungeProgress = 0.28;
@@ -784,6 +849,9 @@ export class SobremesaScene {
       this.camCurrentLook.set(0, 15.08, -2.2);
     }
 
+    if (scenarioId !== 'plomos') {
+      this.blackoutActive = false;
+    }
     if (scenarioId !== 'novia_sobrino' && scenarioId !== 'policia') {
       this.surpriseVisitOutcome = 'idle';
     }
@@ -837,6 +905,17 @@ export class SobremesaScene {
       this.tambourineProp.body.velocity.y = 0.9;
       this.spawnBurst(new THREE.Vector3(0.75, 0.18, 0.62), 10, 0x34d399, 2.0, 5.0);
       this.trauma = Math.min(1, this.trauma + 0.14);
+    } else if (scenarioId === 'gambas') {
+      this.polvoronProps.forEach((p, i) => {
+        if (i % 2 === 0) p.body.velocity.y = 1.3 + progress * 0.6;
+      });
+      this.spawnBurst(new THREE.Vector3(0.06, 0.24, 0.14), 14, 0xf97316, 2.3, 6.5);
+      this.trauma = Math.min(1, this.trauma + 0.16);
+    } else if (scenarioId === 'plomos') {
+      // Electric breaker spark flickers the room briefly with each tap!
+      this.spawnBurst(new THREE.Vector3(0, 0.85, -0.4), 14, 0xfef08a, 2.6, 4.5);
+      this.keyLight.intensity = 1.4;
+      this.trauma = Math.min(1, this.trauma + 0.15);
     } else if (scenarioId === 'alcoholemia') {
       this.breathProgress = progress;
       const reading = Math.max(0, (1 - progress) * 0.48).toFixed(2).replace('.', ',');
@@ -846,9 +925,14 @@ export class SobremesaScene {
     }
   }
 
-  private handleWinVisual(scenarioId: ScenarioId): void {
+  private handleWinVisual(scenarioId: ScenarioId, partyMode = false): void {
     this.hitstopTimer = 0.045;
-    if (scenarioId === 'politica' || scenarioId === 'ia') {
+    this.blackoutActive = false;
+    if (partyMode) {
+      this.partyBurstTimer = Math.max(this.partyBurstTimer, 0.75);
+      this.spawnBurst(new THREE.Vector3(0, 0.92, -0.1), 16, 0xfde047, 2.8, 4.0);
+    }
+    if (scenarioId === 'politica' || scenarioId === 'ia' || scenarioId === 'cripto_primo') {
       // Start pouring wine animation from Rioja bottle into El Cuñado's glass
       this.riojaPourTimer = 0.72;
       this.spawnBurst(new THREE.Vector3(-1.02, 0.56, -0.28), 20, 0x8e1227, 1.5, 8.5);
@@ -872,10 +956,24 @@ export class SobremesaScene {
       this.turronRightProp.body.velocity.set(1.35, 1.9, -0.15);
       this.turronRightProp.body.angularVelocity.set(-2, -3, -5);
       this.spawnBurst(new THREE.Vector3(-0.84, 0.18, 0.46), 24, 0xe8c78b, 2.8, 6.5);
-    } else if (scenarioId === 'villancico') {
+    } else if (scenarioId === 'villancico' || scenarioId === 'bingo') {
       this.tambourineProp.body.velocity.set(0, 2.6, 0);
       this.tambourineProp.body.angularVelocity.set(0, 12, 0);
       this.spawnBurst(new THREE.Vector3(1.16, 0.35, 0.52), 20, 0xf7cb5c, 2.4, 4.0);
+    } else if (scenarioId === 'gambas' || scenarioId === 'perro_jamon' || scenarioId === 'loteria') {
+      this.spawnBurst(
+        new THREE.Vector3(0.06, 0.4, 0.2),
+        24,
+        scenarioId === 'gambas' ? 0xfb923c : scenarioId === 'loteria' ? 0xfacc15 : 0xf43f5e,
+        2.7,
+        4.2,
+      );
+    } else if (scenarioId === 'plomos') {
+      // Lights burst triumphantly back on!
+      this.keyLight.intensity = 2.6;
+      this.spawnBurst(new THREE.Vector3(0, 1.05, -0.2), 28, 0xfef08a, 3.0, 3.8);
+    } else if (scenarioId === 'cuentachistes' || scenarioId === 'suegra_receta') {
+      this.spawnBurst(new THREE.Vector3(0.2, 0.55, -0.3), 22, 0xf6c959, 2.4, 4.0);
     } else if (scenarioId === 'whatsapp') {
       this.spawnBurst(new THREE.Vector3(0.75, 0.28, 0.62), 20, 0x34d399, 2.6, 4.5);
     } else if (scenarioId === 'novia_sobrino') {
@@ -1073,6 +1171,48 @@ export class SobremesaScene {
       this.grandmaPourTimer = Math.max(0, this.grandmaPourTimer - dt);
       if (Math.random() < 0.45) {
         this.spawnBurst(new THREE.Vector3(0.46, 0.55, 0.86), 2, 0x8f0d26, 0.7, 9.5);
+      }
+    }
+
+    // Crazy Festive Fiesta / Mesa Bailona physics hops & confetti!
+    if (this.partyBurstTimer > 0) {
+      this.partyBurstTimer = Math.max(0, this.partyBurstTimer - dt);
+      if (Math.random() < 0.3) {
+        const palette = [0xfacc15, 0xf472b6, 0x38bdf8, 0x4ade80];
+        const col = palette[Math.floor(Math.random() * palette.length)];
+        this.spawnBurst(
+          new THREE.Vector3((Math.random() - 0.5) * 2.1, 1.05, (Math.random() - 0.5) * 0.8),
+          3,
+          col,
+          1.9,
+          3.2,
+        );
+      }
+    }
+
+    if (
+      this.gamePhase === 'playing' &&
+      (this.activeCrazyEvent === 'mesa_loca' || this.activeCrazyEvent === 'fiesta') &&
+      this.activeScenario !== 'vuelta_casa' &&
+      this.activeScenario !== 'guardia_civil' &&
+      this.activeScenario !== 'alcoholemia'
+    ) {
+      this.crazyHopTimer -= dt;
+      if (this.crazyHopTimer <= 0) {
+        this.crazyHopTimer = 0.55;
+        if (this.activeCrazyEvent === 'mesa_loca') {
+          const hopProp = this.polvoronProps[Math.floor(Math.random() * this.polvoronProps.length)];
+          if (hopProp) hopProp.body.velocity.y = 1.45;
+          this.tambourineProp.body.velocity.y = 1.25;
+        } else {
+          this.spawnBurst(
+            new THREE.Vector3((Math.random() - 0.5) * 1.8, 1.0, 0),
+            6,
+            Math.random() > 0.5 ? 0xfacc15 : 0xf472b6,
+            2.1,
+            3.5,
+          );
+        }
       }
     }
 
@@ -1409,8 +1549,17 @@ export class SobremesaScene {
   private updateGuestsAndCandles(dt: number): void {
     const t = this.totalTime;
 
-    // Flickering warm candelabra flames
-    this.candleLight.intensity = 3.0 + Math.sin(t * 11) * 0.25 + Math.cos(t * 17.3) * 0.18;
+    // Real 3D dining room blackout lighting during 'plomos' (candles glow dramatically!)
+    const targetKey = this.blackoutActive ? 0.16 : 1.9;
+    const targetHemi = this.blackoutActive ? 0.12 : 0.65;
+    const targetRim = this.blackoutActive ? 0.15 : 0.85;
+    this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, targetKey, 9, dt);
+    this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, targetHemi, 9, dt);
+    this.rimLight.intensity = THREE.MathUtils.damp(this.rimLight.intensity, targetRim, 9, dt);
+
+    // Flickering warm candelabra flames (brighter cozy candlelight during blackout!)
+    const candleBase = this.blackoutActive ? 4.4 : 3.0;
+    this.candleLight.intensity = candleBase + Math.sin(t * 11) * 0.28 + Math.cos(t * 17.3) * 0.2;
     this.candelabra.flames.forEach((flame, idx) => {
       const s = 0.92 + Math.sin(t * 14 + idx * 2.1) * 0.12;
       flame.scale.set(1, s, 1);
@@ -1425,7 +1574,9 @@ export class SobremesaScene {
       phaseOffset: number,
     ) => {
       const targetZ = rig.basePosition.z + (active ? 0.34 : 0);
-      const targetY = rig.basePosition.y + Math.sin(t * 1.9 + phaseOffset) * 0.022;
+      const bounceSpeed = this.activeCrazyEvent === 'mesa_loca' ? 6.5 : 1.9;
+      const bounceAmp = this.activeCrazyEvent === 'mesa_loca' ? 0.055 : 0.022;
+      const targetY = rig.basePosition.y + Math.sin(t * bounceSpeed + phaseOffset) * bounceAmp;
       rig.group.position.z = THREE.MathUtils.damp(rig.group.position.z, targetZ, 6, dt);
       rig.group.position.y = targetY;
 
@@ -1447,8 +1598,16 @@ export class SobremesaScene {
     const isPoliceDoor = isPlaying && this.activeScenario === 'policia';
     animateGuest(
       this.guests.cunado,
-      isPlaying && (this.activeScenario === 'politica' || this.activeScenario === 'ia'),
-      isPlaying && (this.activeScenario === 'politica' || this.activeScenario === 'ia'),
+      isPlaying &&
+        (this.activeScenario === 'politica' ||
+          this.activeScenario === 'ia' ||
+          this.activeScenario === 'gambas' ||
+          this.activeScenario === 'cripto_primo'),
+      isPlaying &&
+        (this.activeScenario === 'politica' ||
+          this.activeScenario === 'ia' ||
+          this.activeScenario === 'gambas' ||
+          this.activeScenario === 'cripto_primo'),
       0,
     );
     animateGuest(
@@ -1456,14 +1615,24 @@ export class SobremesaScene {
       isPlaying &&
         (this.activeScenario === 'polvoron' ||
           this.activeScenario === 'villancico' ||
+          this.activeScenario === 'loteria' ||
+          this.activeScenario === 'suegra_receta' ||
+          this.activeScenario === 'bingo' ||
           this.grandmaPourTimer > 0),
-      isPlaying && (this.activeScenario === 'villancico' || this.grandmaPourTimer > 0),
+      isPlaying &&
+        (this.activeScenario === 'villancico' ||
+          this.activeScenario === 'bingo' ||
+          this.grandmaPourTimer > 0),
       2.1,
     );
     animateGuest(
       this.guests.tio,
-      isPlaying && (this.activeScenario === 'cava' || this.activeScenario === 'discurso'),
-      isPlaying && this.activeScenario === 'cava',
+      isPlaying &&
+        (this.activeScenario === 'cava' ||
+          this.activeScenario === 'discurso' ||
+          this.activeScenario === 'cuentachistes'),
+      isPlaying &&
+        (this.activeScenario === 'cava' || this.activeScenario === 'cuentachistes'),
       4.2,
     );
     // Tuck Grandma & Uncle slightly back during doorway scenes so they don't overlap!

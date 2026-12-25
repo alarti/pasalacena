@@ -6,7 +6,7 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { SobremesaAudio } from './game/audio';
 import { SobremesaEngine } from './game/engine';
 import { SobremesaScene } from './game/scene';
-import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent } from './game/types';
+import type { HudSnapshot, PhysicsTrigger, PlayerInputEvent, PowerUpId } from './game/types';
 
 const STORAGE_BEST_SCORE_KEY = 'sobremesa_best_score_v1';
 const STORAGE_BEST_ROUNDS_KEY = 'sobremesa_best_rounds_v1';
@@ -105,13 +105,26 @@ export default function App() {
       } else if (trigger.type === 'grandma-wine') {
         audio.playWinePour();
         audio.playGlassClink(1.18);
+      } else if (trigger.type === 'powerup-used') {
+        if (trigger.powerUpId === 'zambomba_loca') {
+          audio.playPartyHorn();
+          audio.playTambourineTick();
+        } else {
+          audio.playPowerUpFanfare();
+        }
+      } else if (trigger.type === 'powerup-earned') {
+        audio.playPowerUpFanfare();
+      } else if (trigger.type === 'shield-saved') {
+        audio.playShieldSave();
       } else if (trigger.type === 'round-start') {
         if (trigger.scenarioId === 'vino' || trigger.scenarioId === 'platos') {
           audio.playGlassClink(0.95);
-        } else if (trigger.scenarioId === 'villancico') {
+        } else if (trigger.scenarioId === 'villancico' || trigger.scenarioId === 'bingo') {
           audio.playTambourineTick();
         } else if (trigger.scenarioId === 'novia_sobrino') {
           audio.playDoorbell();
+        } else if (trigger.scenarioId === 'plomos') {
+          audio.playPowerOutage();
         } else if (trigger.scenarioId === 'guardia_civil' || trigger.scenarioId === 'policia') {
           audio.playPoliceSiren();
         } else if (trigger.scenarioId === 'vuelta_casa') {
@@ -134,6 +147,19 @@ export default function App() {
       audioRef.current?.unlock();
       const engine = engineRef.current!;
       const triggers = engine.handleInput(event);
+      if (triggers.length > 0) {
+        processTriggers(triggers);
+        syncHudImmediate();
+      }
+    },
+    [processTriggers, syncHudImmediate],
+  );
+
+  const handleUsePowerUp = useCallback(
+    (powerUpId: PowerUpId) => {
+      audioRef.current?.unlock();
+      const engine = engineRef.current!;
+      const triggers = engine.usePowerUp(powerUpId);
       if (triggers.length > 0) {
         processTriggers(triggers);
         syncHudImmediate();
@@ -243,7 +269,8 @@ export default function App() {
       // Throttle React HUD updates to discrete state changes or <= 10Hz for timers/progress
       const now = performance.now();
       const tipsyKey = `${snap.wineCups}|${snap.tipsyRemaining > 0 ? 1 : 0}|${snap.tipsyShiftX.toFixed(2)}`;
-      const phaseKey = `${snap.phase}|${snap.roundPhase}|${snap.roundNumber}|${snap.lives}|${snap.score}|${snap.outcome}|${snap.tapsDone}|${snap.isHolding}|${snap.speedBanner ?? ''}|${tipsyKey}`;
+      const perkKey = `${snap.powerUps.cafe_anis},${snap.powerUps.taper_croquetas},${snap.powerUps.zambomba_loca}|${snap.slowMoActive ? 1 : 0}|${snap.shieldActive ? 1 : 0}|${snap.doublePointsRounds}|${snap.powerUpBanner ?? ''}|${snap.crazyEvent ?? ''}`;
+      const phaseKey = `${snap.phase}|${snap.roundPhase}|${snap.roundNumber}|${snap.lives}|${snap.score}|${snap.outcome}|${snap.tapsDone}|${snap.isHolding}|${snap.speedBanner ?? ''}|${tipsyKey}|${perkKey}`;
       if (phaseKey !== lastPhaseKeyRef.current || now - lastHudSyncRef.current >= 100) {
         lastPhaseKeyRef.current = phaseKey;
         lastHudSyncRef.current = now;
@@ -299,6 +326,23 @@ export default function App() {
 
       if (phase !== 'playing') return;
 
+      // Instant keyboard hotkeys 1 / 2 / 3 for Mejoras de Sobremesa!
+      if (e.code === 'Digit1' && !e.repeat) {
+        e.preventDefault();
+        handleUsePowerUp('cafe_anis');
+        return;
+      }
+      if (e.code === 'Digit2' && !e.repeat) {
+        e.preventDefault();
+        handleUsePowerUp('taper_croquetas');
+        return;
+      }
+      if (e.code === 'Digit3' && !e.repeat) {
+        e.preventDefault();
+        handleUsePowerUp('zambomba_loca');
+        return;
+      }
+
       const scenario = engineRef.current!.getSnapshot().scenario;
       if (!scenario) return;
 
@@ -351,7 +395,7 @@ export default function App() {
       window.removeEventListener('blur', releaseAllInputs);
       document.removeEventListener('visibilitychange', releaseAllInputs);
     };
-  }, [dispatchInput, handlePause, handleResume, handleStart, handleToggleMute]);
+  }, [dispatchInput, handlePause, handleResume, handleStart, handleToggleMute, handleUsePowerUp]);
 
   // Direct canvas pointer/touch gesture recognizer (swipe left/right, rapid tap, press-and-hold)
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -385,8 +429,8 @@ export default function App() {
     if (!g.active || g.swiped) return;
     const dx = e.clientX - g.startX;
     const dy = e.clientY - g.startY;
-    // Require a genuine horizontal swipe drag (>= 52px and predominantly horizontal)
-    if (Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    // Require a genuine horizontal swipe drag (>= 42px and predominantly horizontal)
+    if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1) {
       g.swiped = true;
       dispatchInput({ type: dx < 0 ? 'swipe-left' : 'swipe-right' });
     }
@@ -458,6 +502,7 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onPause={handlePause}
           onRestart={handleStart}
+          onUsePowerUp={handleUsePowerUp}
           onDirectSwipeLeft={() => dispatchInput({ type: 'swipe-left' })}
           onDirectSwipeRight={() => dispatchInput({ type: 'swipe-right' })}
           onDirectTap={() => dispatchInput({ type: 'tap' })}
