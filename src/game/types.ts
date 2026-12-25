@@ -8,15 +8,19 @@ export type ScenarioId =
   | 'politica'
   | 'polvoron'
   | 'vino'
+  | 'novia_sobrino'
   | 'cava'
   | 'turron'
   | 'villancico'
   | 'platos'
   | 'discurso'
   | 'ia'
-  | 'whatsapp';
+  | 'whatsapp'
+  | 'vuelta_casa'
+  | 'guardia_civil'
+  | 'alcoholemia';
 
-export type CharacterId = 'cunado' | 'abuela' | 'tio' | 'mesa';
+export type CharacterId = 'cunado' | 'abuela' | 'tio' | 'mujer' | 'guardia' | 'mesa';
 
 export interface ScenarioDefinition {
   id: ScenarioId;

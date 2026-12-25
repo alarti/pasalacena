@@ -73,11 +73,63 @@ test('starts with the 3 iconic scenarios and triggers Grandma wine + Level 2 aft
   assert.equal(snap.tipsyShiftY, 0);
 });
 
-test('includes new scenarios (platos, discurso, ia, whatsapp) and unlocks them by level', () => {
+test('includes new scenarios (novia_sobrino, platos, discurso, ia, whatsapp) and resolves novia_sobrino hold', () => {
+  assert.equal(SCENARIOS.novia_sobrino.mechanic, 'hold');
   assert.equal(SCENARIOS.platos.mechanic, 'swipe-right');
   assert.equal(SCENARIOS.discurso.mechanic, 'hold');
   assert.equal(SCENARIOS.ia.mechanic, 'swipe-left');
   assert.equal(SCENARIOS.whatsapp.mechanic, 'tap-rapid');
+
+  const engine = new SobremesaEngine({ rng: () => 0.5 });
+  engine.startNewRun('novia_sobrino');
+  let snap = engine.getSnapshot();
+  assert.equal(snap.scenario?.id, 'novia_sobrino');
+  engine.handleInput({ type: 'hold-start' });
+  advance(engine, 3.0);
+  snap = engine.getSnapshot();
+  assert.equal(snap.outcome, 'win');
+  assert.equal(snap.roundsCleared, 1);
+});
+
+test('Level 4 escalates into Road Trip Home -> Guardia Civil -> Breathalyzer sequence', () => {
+  const engine = new SobremesaEngine({ rng: () => 0.3, wineInterval: 3 });
+  engine.startNewRun();
+
+  // Clear 9 rounds to trigger Level 4 (Vuelta a Casa y Guardia Civil)
+  for (let r = 0; r < 9; r++) {
+    const s = engine.getSnapshot();
+    const mech = s.scenario?.mechanic;
+    if (mech === 'swipe-left') engine.handleInput({ type: 'swipe-left' });
+    else if (mech === 'swipe-right') engine.handleInput({ type: 'swipe-right' });
+    else if (mech === 'tap-rapid') {
+      for (let t = 0; t < s.tapsRequired; t++) engine.handleInput({ type: 'tap' });
+    } else if (mech === 'hold') {
+      engine.handleInput({ type: 'hold-start' });
+      advance(engine, 3.2);
+      engine.handleInput({ type: 'hold-end' });
+    }
+    advance(engine, 1.4);
+  }
+
+  let snap = engine.getSnapshot();
+  assert.equal(snap.speedTier, 4);
+  assert.equal(snap.wineCups, 3);
+  assert.equal(snap.scenario?.id, 'vuelta_casa');
+
+  // Clear vuelta_casa -> guardia_civil -> alcoholemia
+  engine.handleInput({ type: 'swipe-right' });
+  advance(engine, 1.4);
+  snap = engine.getSnapshot();
+  assert.equal(snap.scenario?.id, 'guardia_civil');
+
+  engine.handleInput({ type: 'hold-start' });
+  advance(engine, 3.0);
+  engine.handleInput({ type: 'hold-end' });
+  advance(engine, 1.4);
+  snap = engine.getSnapshot();
+  assert.equal(snap.scenario?.id, 'alcoholemia');
+  // Wine cups from Grandma make the breathalyzer require extra taps!
+  assert.ok(snap.tapsRequired >= 12);
 });
 
 test('wrong swipe direction immediately fails swipe scenario and costs a life', () => {

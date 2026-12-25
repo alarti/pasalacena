@@ -72,6 +72,30 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     ],
     accentHex: '#9f1239',
   },
+  novia_sobrino: {
+    id: 'novia_sobrino',
+    speaker: '¡Visita Sorpresa!',
+    character: 'mujer',
+    situation: 'La novia del sobrino viene a llevárselo de fiesta y tu mujer va a por ella',
+    instruction: 'Mantén pulsado para sujetar a tu mujer y que no le arranque los pelos',
+    shortAction: 'SUJETA A TU MUJER',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 4.8,
+    minLevel: 1,
+    holdTargetRatio: 0.56,
+    winQuips: [
+      '¡Uff! La sujetaste a tiempo mientras el sobrino escapaba por la puerta.',
+      '«¡Suéltame que solo le digo dos cosas!» Melena intacta, cena salvada.',
+      '¡Placaje diplomático! La novia salió de fiesta con todos sus pelos.',
+    ],
+    failQuips: [
+      '¡Se te escapó! Volaron extensiones por encima del cordero asado.',
+      '«¡A MI SOBRINO NO TE LO LLEVAS SIN CENAR!» Caos total en el salón.',
+      '¡Tirón de pelos en directo! El sobrino se escondió bajo la mesa.',
+    ],
+    accentHex: '#db2777',
+  },
   platos: {
     id: 'platos',
     speaker: 'La Cocina',
@@ -237,18 +261,97 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     ],
     accentHex: '#059669',
   },
+  vuelta_casa: {
+    id: 'vuelta_casa',
+    speaker: 'Viaje de Vuelta',
+    character: 'mesa',
+    situation: 'Curva cerrada con niebla y el táper de croquetas resbalando en el salpicadero',
+    instruction: 'Desliza a la derecha para tomar la curva sin volcar las croquetas de la abuela',
+    shortAction: 'VOLANTAZO →',
+    keyHint: '→ / D',
+    mechanic: 'swipe-right',
+    baseDuration: 3.9,
+    minLevel: 4,
+    winQuips: [
+      '¡Trazada de rally! Ni una croqueta tocó la alfombrilla.',
+      '¡Manos de piloto! El maletero lleno de sobras aguantó intacto.',
+      '¡Curva superada! Ya queda menos para llegar a casa.',
+    ],
+    failQuips: [
+      '¡Frenazo en seco! Lluvia de croquetas y polvorones por el parabrisas.',
+      '¡Bache navideño! Tu mujer casi se come el árbol ambientador.',
+      '¡Volantazo tarde! Se abrió el táper de caldo en el asiento (-1 Paciencia)',
+    ],
+    accentHex: '#0284c7',
+  },
+  guardia_civil: {
+    id: 'guardia_civil',
+    speaker: 'Guardia Civil',
+    character: 'guardia',
+    situation: '¡ALTO! Control de la Guardia Civil en la rotonda de vuelta a casa',
+    instruction: 'Mantén pulsado para frenar suave en el arcén y poner cara de santo',
+    shortAction: 'FRENA Y SONRÍE',
+    keyHint: 'MANTÉN CLIC / ESPACIO',
+    mechanic: 'hold',
+    baseDuration: 4.1,
+    minLevel: 4,
+    holdTargetRatio: 0.6,
+    winQuips: [
+      '«Buenas noches, agente, solo comí polvorones y agua con gas.»',
+      '¡Frenada impecable! Los papeles estaban justo donde debían.',
+      'El agente asiente: «Tenga cuidado con la niebla y feliz Navidad.»',
+    ],
+    failQuips: [
+      '¡Te pasaste dos conos y frenaste encima de la linterna del agente!',
+      'Se te caló el coche justo delante del patrulla (-1 Paciencia)',
+      '«Baje la ventanilla y salga del vehículo, por favor…»',
+    ],
+    accentHex: '#15803d',
+  },
+  alcoholemia: {
+    id: 'alcoholemia',
+    speaker: 'Control de Alcoholemia',
+    character: 'guardia',
+    situation: 'El agente te acerca el etilómetro: «Sople fuerte y seguido hasta el pitido»',
+    instruction: 'Pulsa rápido para soplar con pulmones de acero y marcar 0,00',
+    shortAction: '¡SOPLA RÁPIDO!',
+    keyHint: 'CLIC / ESPACIO',
+    mechanic: 'tap-rapid',
+    baseDuration: 4.2,
+    minLevel: 4,
+    requiredTaps: 7,
+    winQuips: [
+      '¡PIIIIP! 0,00 — «Increíble tras esas copas de la abuela. ¡Puede continuar!»',
+      '¡Prueba superada! El polvorón absorbió hasta el aroma del Rioja.',
+      '¡Etilómetro en verde! Directo a la cama con honores.',
+    ],
+    failQuips: [
+      '¡ERROR DE SOPLIDO! «Caballero, el vino de la abuela ha hecho historia…»',
+      'Te quedaste sin aire y el aparato pitó en rojo nuclear (-1 Paciencia)',
+      '«Aparque ahí a la derecha y llame al cuñado para que venga a por usted.»',
+    ],
+    accentHex: '#2563eb',
+  },
 };
 
 export const OPENING_SCENARIO_ORDER: ScenarioId[] = [
   'politica',
   'polvoron',
   'vino',
+  'novia_sobrino',
+];
+
+export const ROAD_TRIP_SEQUENCE: ScenarioId[] = [
+  'vuelta_casa',
+  'guardia_civil',
+  'alcoholemia',
 ];
 
 export const ALL_SCENARIO_IDS: ScenarioId[] = [
   'politica',
   'polvoron',
   'vino',
+  'novia_sobrino',
   'platos',
   'turron',
   'discurso',
@@ -256,6 +359,9 @@ export const ALL_SCENARIO_IDS: ScenarioId[] = [
   'cava',
   'villancico',
   'whatsapp',
+  'vuelta_casa',
+  'guardia_civil',
+  'alcoholemia',
 ];
 
 export const GRANDMA_WINE_QUIPS: string[] = [
@@ -277,8 +383,8 @@ export const SPEED_TIERS: SpeedTierConfig[] = [
   { tier: 1, minCleared: 0, multiplier: 1.0, levelName: 'Nivel 1 · Entrantes', banner: '' },
   { tier: 2, minCleared: 3, multiplier: 1.18, levelName: 'Nivel 2 · Postres y Discurso', banner: '¡NIVEL 2: MÁS RÁPIDO!' },
   { tier: 3, minCleared: 6, multiplier: 1.38, levelName: 'Nivel 3 · Debates e IA', banner: '¡NIVEL 3: SE CALIENTA LA MESA!' },
-  { tier: 4, minCleared: 10, multiplier: 1.58, levelName: 'Nivel 4 · Sobremesa Extrema', banner: '¡NIVEL 4: SOBREMESA EN LLAMAS!' },
-  { tier: 5, minCleared: 14, multiplier: 1.8, levelName: 'Nivel 5 · Caos de Madrugada', banner: '¡NIVEL 5: CAOS TOTAL!' },
+  { tier: 4, minCleared: 9, multiplier: 1.56, levelName: 'Nivel 4 · Vuelta a Casa y Guardia Civil', banner: '¡NIVEL 4: VIAJE DE VUELTA!' },
+  { tier: 5, minCleared: 13, multiplier: 1.82, levelName: 'Nivel 5 · Control Extremo de Madrugada', banner: '¡NIVEL 5: CAOS TOTAL!' },
 ];
 
 export function getSpeedTierConfig(roundsCleared: number): SpeedTierConfig {
@@ -295,22 +401,22 @@ export function getSurvivalRank(roundsCleared: number): {
   title: string;
   subtitle: string;
 } {
-  if (roundsCleared >= 16) {
+  if (roundsCleared >= 15) {
     return {
       title: 'Leyenda de Nochebuena',
-      subtitle: 'Ni diez cuñados, ni la IA ni cinco copas de la abuela pueden contigo.',
+      subtitle: 'Sobreviviste al cuñado, a tu mujer, a la abuela y al control de la Guardia Civil.',
     };
   }
-  if (roundsCleared >= 11) {
+  if (roundsCleared >= 10) {
     return {
-      title: 'Maestro del Polvorón',
-      subtitle: 'Esquivaste el Discurso del Rey, corchos y preguntas incómodas con clase.',
+      title: 'Piloto 0,0 de Madrugada',
+      subtitle: 'Llegaste a casa con el táper de croquetas intacto y el etilómetro en verde.',
     };
   }
   if (roundsCleared >= 6) {
     return {
       title: 'Superviviente del Turrón',
-      subtitle: 'Llegaste hasta las copas con el mantel casi intacto y sonrisa firme.',
+      subtitle: 'Llegaste hasta las copas y la visita sorpresa con el mantel casi intacto.',
     };
   }
   if (roundsCleared >= 3) {

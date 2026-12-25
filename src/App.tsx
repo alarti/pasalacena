@@ -132,16 +132,30 @@ export default function App() {
 
       if (!audio) continue;
       if (trigger.type === 'tap-progress') {
-        audio.playCrunch(trigger.progress);
+        if (trigger.scenarioId === 'alcoholemia') {
+          audio.playTick(trigger.progress > 0.7);
+        } else {
+          audio.playCrunch(trigger.progress);
+        }
       } else if (trigger.type === 'round-win') {
         if (trigger.scenarioId === 'politica') audio.playWinePour();
         else if (trigger.scenarioId === 'cava') audio.playCorkPop();
         else if (trigger.scenarioId === 'vino') audio.playGlassClink(1.1);
         else if (trigger.scenarioId === 'villancico') audio.playTambourineTick();
+        else if (trigger.scenarioId === 'vuelta_casa') audio.playCarScreech();
+        else if (trigger.scenarioId === 'alcoholemia') audio.playBreathalyzerBeep(true);
         audio.playWinJingle(trigger.streak);
       } else if (trigger.type === 'round-fail') {
-        audio.playTableSlamFail();
-        if (trigger.scenarioId === 'vino') audio.playGlassClink(0.75);
+        if (trigger.scenarioId === 'alcoholemia') {
+          audio.playBreathalyzerBeep(false);
+          audio.playPoliceSiren();
+        } else if (trigger.scenarioId === 'guardia_civil') {
+          audio.playPoliceSiren();
+          audio.playCarScreech();
+        } else {
+          audio.playTableSlamFail();
+          if (trigger.scenarioId === 'vino') audio.playGlassClink(0.75);
+        }
       } else if (trigger.type === 'speed-up') {
         audio.playSpeedUpFanfare();
       } else if (trigger.type === 'grandma-wine') {
@@ -152,6 +166,12 @@ export default function App() {
           audio.playGlassClink(0.95);
         } else if (trigger.scenarioId === 'villancico') {
           audio.playTambourineTick();
+        } else if (trigger.scenarioId === 'novia_sobrino') {
+          audio.playDoorbell();
+        } else if (trigger.scenarioId === 'guardia_civil') {
+          audio.playPoliceSiren();
+        } else if (trigger.scenarioId === 'vuelta_casa') {
+          audio.playCarScreech();
         }
       }
     }
@@ -261,10 +281,11 @@ export default function App() {
     };
     canvas?.addEventListener('webglcontextlost', onContextLost);
 
-    // Support ?autostart=1 for automated testing and direct jump-in
+    // Support ?autostart=1 (and optional ?scenario=...) for automated testing and direct jump-in
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
-      const triggers = engineRef.current!.startNewRun();
+      const forcedScenario = params.get('scenario') as import('./game/types').ScenarioId | null;
+      const triggers = engineRef.current!.startNewRun(forcedScenario ?? undefined);
       processTriggers(triggers);
     }
     syncHudImmediate();

@@ -20,6 +20,44 @@ export interface CandelabraRig {
   flames: THREE.Mesh[];
 }
 
+export interface SurpriseVisitRig {
+  root: THREE.Group;
+  doorPivot: THREE.Group;
+  hallwayGlow: THREE.Mesh;
+  girlfriendGroup: THREE.Group;
+  girlfriendHead: THREE.Group;
+  girlfriendHair: THREE.Group;
+  girlfriendWaveArm: THREE.Group;
+  nephewGroup: THREE.Group;
+  nephewHead: THREE.Group;
+  wifeGroup: THREE.Group;
+  wifeHead: THREE.Group;
+  wifeLeftArm: THREE.Group;
+  wifeRightArm: THREE.Group;
+}
+
+export interface RoadTripRig {
+  root: THREE.Group;
+  roadDashes: THREE.Mesh[];
+  curveSignGroup: THREE.Group;
+  steeringWheel: THREE.Group;
+  tupperGroup: THREE.Group;
+  airFreshener: THREE.Group;
+  patrolCarGroup: THREE.Group;
+  sirenBlueL: THREE.Mesh;
+  sirenBlueR: THREE.Mesh;
+  sirenHaloL: THREE.Mesh;
+  sirenHaloR: THREE.Mesh;
+  conesGroup: THREE.Group;
+  officerGroup: THREE.Group;
+  officerHead: THREE.Group;
+  officerArm: THREE.Group;
+  trafficWand: THREE.Group;
+  breathalyzerGroup: THREE.Group;
+  breathScreenMat: THREE.MeshBasicMaterial;
+  setBreathDisplay: (label: string, bgHex: string) => void;
+}
+
 export function createContactShadow(texture: THREE.Texture, radius: number): THREE.Mesh {
   const geo = new THREE.CircleGeometry(radius, 24);
   geo.rotateX(-Math.PI / 2);
@@ -833,4 +871,1104 @@ export function buildDiningRoomBackdrop(textures: TableTextureSet): THREE.Group 
   group.add(garlandGroup);
 
   return group;
+}
+
+export function buildSurpriseVisitVignette(textures: TableTextureSet): SurpriseVisitRig {
+  const root = new THREE.Group();
+
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: textures.woodMap,
+    bumpMap: textures.woodBump,
+    bumpScale: 0.015,
+    color: 0xffffff,
+    roughness: 0.5,
+    metalness: 0.06,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xe3b956,
+    roughness: 0.22,
+    metalness: 0.9,
+  });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1414, roughness: 0.42 });
+
+  // 1. Dining Room Party Doorway on right-back wall cleanly behind table
+  const doorwayGroup = new THREE.Group();
+  doorwayGroup.position.set(2.95, -0.35, -2.18);
+  doorwayGroup.rotation.y = -0.5;
+  root.add(doorwayGroup);
+
+  // Glowing neon-party hallway backdrop behind the doorway
+  const hallwayGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.24, 2.46),
+    new THREE.MeshBasicMaterial({ color: 0x5c1158 }),
+  );
+  hallwayGlow.position.set(0, 1.22, -0.1);
+  doorwayGroup.add(hallwayGlow);
+
+  // Wooden door frame (left jamb, right jamb, top lintel)
+  const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.54, 0.16), woodMat);
+  leftJamb.position.set(-0.65, 1.25, 0);
+  doorwayGroup.add(leftJamb);
+  const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.54, 0.16), woodMat);
+  rightJamb.position.set(0.65, 1.25, 0);
+  doorwayGroup.add(rightJamb);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 0.18), woodMat);
+  lintel.position.set(0, 2.5, 0);
+  doorwayGroup.add(lintel);
+
+  // Hinged swinging door leaf
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(0.58, 0, 0.02);
+  doorwayGroup.add(doorPivot);
+
+  const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.42, 0.06), woodMat);
+  doorLeaf.position.set(-0.58, 1.21, 0);
+  doorLeaf.castShadow = true;
+  doorPivot.add(doorLeaf);
+
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), brassMat);
+  knob.position.set(-1.02, 1.08, 0.06);
+  doorPivot.add(knob);
+
+  // 2. La Novia del Sobrino (glamorous party outfit + flowing caramel-blonde ponytail!)
+  const girlfriendGroup = new THREE.Group();
+  girlfriendGroup.position.set(1.92, -0.02, -1.62);
+  girlfriendGroup.rotation.y = -0.62;
+  girlfriendGroup.visible = false;
+  root.add(girlfriendGroup);
+
+  const gfSkinMat = new THREE.MeshStandardMaterial({ color: 0xf1c7ab, roughness: 0.58 });
+  const partyDressMat = new THREE.MeshStandardMaterial({
+    color: 0xd91b6e,
+    roughness: 0.24,
+    metalness: 0.58,
+  });
+  const furStoleMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.92 });
+  const gfHairMat = new THREE.MeshStandardMaterial({ color: 0xc98b3a, roughness: 0.45, metalness: 0.12 });
+  const lipMat = new THREE.MeshStandardMaterial({ color: 0xc8103c, roughness: 0.28 });
+
+  // Sequined party dress torso & waist
+  const gfSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.56, 20), partyDressMat);
+  gfSkirt.position.y = 0.22;
+  gfSkirt.scale.set(1.05, 1, 0.78);
+  gfSkirt.castShadow = true;
+  girlfriendGroup.add(gfSkirt);
+
+  const gfBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.055, 20), brassMat);
+  gfBelt.position.y = 0.36;
+  gfBelt.scale.set(1.05, 1, 0.78);
+  girlfriendGroup.add(gfBelt);
+
+  // Fluffy white faux-fur party stole over shoulders
+  const furStole = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.085, 12, 22), furStoleMat);
+  furStole.rotation.x = Math.PI / 2;
+  furStole.scale.set(1.22, 0.85, 1);
+  furStole.position.y = 0.54;
+  girlfriendGroup.add(furStole);
+
+  // Girlfriend Head + Glamorous Flowing Hair (target of the hair-pull!)
+  const girlfriendHead = new THREE.Group();
+  girlfriendHead.position.set(0, 0.86, 0.02);
+  girlfriendGroup.add(girlfriendHead);
+
+  const gfNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 12), gfSkinMat);
+  gfNeck.position.y = -0.14;
+  girlfriendHead.add(gfNeck);
+
+  const gfHeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), gfSkinMat);
+  gfHeadMesh.scale.set(0.9, 1.05, 0.94);
+  gfHeadMesh.castShadow = true;
+  girlfriendHead.add(gfHeadMesh);
+
+  // Eyes & bright party lipstick
+  const gfEyeGeo = new THREE.SphereGeometry(0.022, 10, 10);
+  const gfLeftEye = new THREE.Mesh(gfEyeGeo, darkMat);
+  gfLeftEye.position.set(-0.072, 0.035, 0.19);
+  girlfriendHead.add(gfLeftEye);
+  const gfRightEye = new THREE.Mesh(gfEyeGeo, darkMat);
+  gfRightEye.position.set(0.072, 0.035, 0.19);
+  girlfriendHead.add(gfRightEye);
+
+  const gfLips = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.024), lipMat);
+  gfLips.position.set(0, -0.068, 0.198);
+  girlfriendHead.add(gfLips);
+
+  // Gold hoop earrings
+  const hoopGeo = new THREE.TorusGeometry(0.045, 0.008, 8, 16);
+  const leftHoop = new THREE.Mesh(hoopGeo, brassMat);
+  leftHoop.rotation.y = Math.PI / 2;
+  leftHoop.position.set(-0.21, -0.04, 0.02);
+  girlfriendHead.add(leftHoop);
+  const rightHoop = new THREE.Mesh(hoopGeo, brassMat);
+  rightHoop.rotation.y = Math.PI / 2;
+  rightHoop.position.set(0.21, -0.04, 0.02);
+  girlfriendHead.add(rightHoop);
+
+  // Hair crown + sparkling party headband + articulated dramatic ponytail!
+  const gfHairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.232, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    gfHairMat,
+  );
+  gfHairCap.position.set(0, 0.035, -0.02);
+  girlfriendHead.add(gfHairCap);
+
+  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.228, 0.016, 8, 22, Math.PI), brassMat);
+  headband.position.set(0, 0.05, 0.02);
+  girlfriendHead.add(headband);
+
+  const girlfriendHair = new THREE.Group();
+  girlfriendHair.position.set(0, 0.1, -0.2);
+  girlfriendHead.add(girlfriendHair);
+
+  const ponyTop = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), gfHairMat);
+  ponyTop.position.set(0, 0.02, -0.05);
+  girlfriendHair.add(ponyTop);
+
+  const ponyTail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 14), gfHairMat);
+  ponyTail.position.set(0, -0.2, -0.11);
+  ponyTail.rotation.x = 0.25;
+  girlfriendHair.add(ponyTail);
+
+  const sideWaveL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.34, 10), gfHairMat);
+  sideWaveL.position.set(-0.18, -0.14, 0.14);
+  sideWaveL.rotation.z = 0.14;
+  girlfriendHair.add(sideWaveL);
+
+  const sideWaveR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.34, 10), gfHairMat);
+  sideWaveR.position.set(0.18, -0.14, 0.14);
+  sideWaveR.rotation.z = -0.14;
+  girlfriendHair.add(sideWaveR);
+
+  // Beckoning right arm holding a metallic silver party clutch bag
+  const girlfriendWaveArm = new THREE.Group();
+  girlfriendWaveArm.position.set(-0.29, 0.46, 0.05);
+  girlfriendGroup.add(girlfriendWaveArm);
+
+  const gfArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.38, 10), gfSkinMat);
+  gfArmMesh.rotation.x = Math.PI * 0.34;
+  gfArmMesh.position.set(0, -0.04, 0.16);
+  girlfriendWaveArm.add(gfArmMesh);
+
+  const clutchBag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.1, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0xe6e8f0, roughness: 0.18, metalness: 0.88 }),
+  );
+  clutchBag.position.set(0, -0.12, 0.36);
+  girlfriendWaveArm.add(clutchBag);
+
+  // 3. El Sobrino (sneaking out in his party bomber jacket!)
+  const nephewGroup = new THREE.Group();
+  nephewGroup.position.set(1.06, -0.08, -1.85);
+  nephewGroup.rotation.y = 0.22;
+  nephewGroup.visible = false;
+  root.add(nephewGroup);
+
+  const nephewSkinMat = new THREE.MeshStandardMaterial({ color: 0xe9be9b, roughness: 0.62 });
+  const bomberMat = new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.52, metalness: 0.18 });
+  const teeMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.8 });
+  const nephewHairMat = new THREE.MeshStandardMaterial({ color: 0x261b14, roughness: 0.72 });
+
+  const nephewTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.54, 18), bomberMat);
+  nephewTorso.position.y = 0.22;
+  nephewTorso.scale.set(1.12, 1, 0.76);
+  nephewTorso.castShadow = true;
+  nephewGroup.add(nephewTorso);
+
+  const nephewShirt = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.08), teeMat);
+  nephewShirt.position.set(0, 0.3, 0.2);
+  nephewGroup.add(nephewShirt);
+
+  const nephewHead = new THREE.Group();
+  nephewHead.position.set(0, 0.78, 0.02);
+  nephewGroup.add(nephewHead);
+
+  const nephewHeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 14), nephewSkinMat);
+  nephewHeadMesh.scale.set(0.92, 1.04, 0.94);
+  nephewHead.add(nephewHeadMesh);
+
+  const nephewHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
+    nephewHairMat,
+  );
+  nephewHair.position.set(0, 0.045, -0.01);
+  nephewHead.add(nephewHair);
+
+  const nephewQuiff = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 10), nephewHairMat);
+  nephewQuiff.position.set(0.02, 0.2, 0.1);
+  nephewQuiff.rotation.x = 0.65;
+  nephewHead.add(nephewQuiff);
+
+  const nEyeL = new THREE.Mesh(gfEyeGeo, darkMat);
+  nEyeL.position.set(-0.068, 0.03, 0.185);
+  nephewHead.add(nEyeL);
+  const nEyeR = new THREE.Mesh(gfEyeGeo, darkMat);
+  nEyeR.position.set(0.068, 0.03, 0.185);
+  nephewHead.add(nEyeR);
+
+  // 4. Tu Mujer (furious velvet Christmas outfit + lunging grabbing hands, 3/4 front-right facing camera & girlfriend!)
+  const wifeGroup = new THREE.Group();
+  wifeGroup.position.set(-0.42, -0.02, -1.52);
+  wifeGroup.rotation.y = 0.82;
+  wifeGroup.visible = false;
+  root.add(wifeGroup);
+
+  const wifeSkinMat = new THREE.MeshStandardMaterial({ color: 0xedc1a3, roughness: 0.6 });
+  const wifeBlouseMat = new THREE.MeshStandardMaterial({ color: 0x991229, roughness: 0.72 });
+  const wifeHairMat = new THREE.MeshStandardMaterial({ color: 0x2b1710, roughness: 0.62 });
+
+  const wifeTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.34, 0.56, 20), wifeBlouseMat);
+  wifeTorso.position.y = 0.24;
+  wifeTorso.scale.set(1.12, 1, 0.78);
+  wifeTorso.castShadow = true;
+  wifeGroup.add(wifeTorso);
+
+  const wifeShoulders = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    wifeBlouseMat,
+  );
+  wifeShoulders.position.y = 0.51;
+  wifeShoulders.scale.set(1.14, 0.52, 0.78);
+  wifeGroup.add(wifeShoulders);
+
+  const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.015, 8, 20), brassMat);
+  necklace.rotation.x = Math.PI * 0.42;
+  necklace.position.set(0, 0.55, 0.12);
+  wifeGroup.add(necklace);
+
+  // Furious Wife Head
+  const wifeHead = new THREE.Group();
+  wifeHead.position.set(0, 0.86, 0.04);
+  wifeGroup.add(wifeHead);
+
+  const wifeNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.16, 12), wifeSkinMat);
+  wifeNeck.position.y = -0.14;
+  wifeHead.add(wifeNeck);
+
+  const wifeHeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), wifeSkinMat);
+  wifeHeadMesh.scale.set(0.92, 1.05, 0.96);
+  wifeHeadMesh.castShadow = true;
+  wifeHead.add(wifeHeadMesh);
+
+  // Espresso updo hair + chignon bun
+  const wifeHairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.242, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    wifeHairMat,
+  );
+  wifeHairCap.position.set(0, 0.04, -0.02);
+  wifeHead.add(wifeHairCap);
+
+  const wifeBun = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), wifeHairMat);
+  wifeBun.position.set(0, 0.25, -0.11);
+  wifeHead.add(wifeBun);
+
+  // Intense eyes + furious tilted V-shaped eyebrows + shouting mouth!
+  const wEyeL = new THREE.Mesh(gfEyeGeo, darkMat);
+  wEyeL.position.set(-0.075, 0.035, 0.2);
+  wifeHead.add(wEyeL);
+  const wEyeR = new THREE.Mesh(gfEyeGeo, darkMat);
+  wEyeR.position.set(0.075, 0.035, 0.2);
+  wifeHead.add(wEyeR);
+
+  const angryBrowGeo = new THREE.BoxGeometry(0.09, 0.022, 0.022);
+  const wBrowL = new THREE.Mesh(angryBrowGeo, wifeHairMat);
+  wBrowL.position.set(-0.075, 0.1, 0.205);
+  wBrowL.rotation.z = -0.34;
+  wifeHead.add(wBrowL);
+
+  const wBrowR = new THREE.Mesh(angryBrowGeo, wifeHairMat);
+  wBrowR.position.set(0.075, 0.1, 0.205);
+  wBrowR.rotation.z = 0.34;
+  wifeHead.add(wBrowR);
+
+  const shoutMouth = new THREE.Mesh(
+    new THREE.SphereGeometry(0.044, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x5c0917, roughness: 0.5 }),
+  );
+  shoutMouth.scale.set(1.25, 0.85, 0.5);
+  shoutMouth.position.set(0, -0.08, 0.205);
+  wifeHead.add(shoutMouth);
+
+  // Two outstretched lunging arms with grabbing hands!
+  const buildWifeArm = (side: -1 | 1): THREE.Group => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.31, 0.48, 0.08);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.44, 12), wifeBlouseMat);
+    sleeve.rotation.x = Math.PI * 0.46;
+    sleeve.position.set(0, -0.02, 0.22);
+    arm.add(sleeve);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 10), wifeSkinMat);
+    hand.position.set(0, -0.02, 0.46);
+    arm.add(hand);
+
+    // Three grabbing fingers splayed forward for comical hair-grabbing readability
+    for (let f = -1; f <= 1; f++) {
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.09, 8), wifeSkinMat);
+      finger.rotation.x = Math.PI * 0.48;
+      finger.position.set(f * 0.026, 0.005, 0.53);
+      arm.add(finger);
+    }
+    return arm;
+  };
+
+  const wifeLeftArm = buildWifeArm(-1);
+  const wifeRightArm = buildWifeArm(1);
+  wifeGroup.add(wifeLeftArm, wifeRightArm);
+
+  return {
+    root,
+    doorPivot,
+    hallwayGlow,
+    girlfriendGroup,
+    girlfriendHead,
+    girlfriendHair,
+    girlfriendWaveArm,
+    nephewGroup,
+    nephewHead,
+    wifeGroup,
+    wifeHead,
+    wifeLeftArm,
+    wifeRightArm,
+  };
+}
+
+export function buildRoadTripVignette(): RoadTripRig {
+  const root = new THREE.Group();
+  root.position.set(0, 14, 0);
+  root.visible = false;
+
+  // Helper procedural textures for soft headlight beams, patrol decals & dynamic LCD breathalyzer
+  const makeSoftBeamTex = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 230, 8, 64, 130, 128);
+    grad.addColorStop(0, 'rgba(255, 245, 200, 0.42)');
+    grad.addColorStop(0.55, 'rgba(255, 240, 185, 0.16)');
+    grad.addColorStop(1, 'rgba(255, 240, 185, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const makeGlowSpriteTex = (rgb: string): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+    g.addColorStop(0, `rgba(${rgb}, 0.95)`);
+    g.addColorStop(0.4, `rgba(${rgb}, 0.4)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const makeGuardiaDecalTex = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#0c4a26';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = '#d9f932';
+    ctx.fillRect(0, 0, 512, 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 46px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GUARDIA CIVIL', 256, 76);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const makeDashGaugesTex = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#090d14';
+    ctx.fillRect(0, 0, 512, 160);
+    const drawDial = (cx: number, cy: number, r: number, needleAngle: number, color: string) => {
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI * 0.8, Math.PI * 2.2);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 8, Math.PI * 0.85, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(needleAngle) * (r - 12), cy + Math.sin(needleAngle) * (r - 12));
+      ctx.stroke();
+    };
+    drawDial(145, 92, 54, -2.1, '#38bdf8');
+    drawDial(365, 92, 54, -1.2, '#34d399');
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 26px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('02:47', 256, 74);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('90 km/h', 256, 112);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  // Dynamic CanvasTexture for 3D Breathalyzer LCD readout!
+  const breathCanvas = document.createElement('canvas');
+  breathCanvas.width = 256;
+  breathCanvas.height = 192;
+  const breathCtx = breathCanvas.getContext('2d')!;
+  const breathTex = new THREE.CanvasTexture(breathCanvas);
+  breathTex.colorSpace = THREE.SRGBColorSpace;
+
+  const setBreathDisplay = (label: string, bgHex: string): void => {
+    breathCtx.fillStyle = bgHex;
+    breathCtx.fillRect(0, 0, 256, 192);
+    breathCtx.strokeStyle = '#0f172a';
+    breathCtx.lineWidth = 10;
+    breathCtx.strokeRect(5, 5, 246, 182);
+    breathCtx.fillStyle = '#0f172a';
+    breathCtx.font = 'bold 26px monospace';
+    breathCtx.textAlign = 'center';
+    breathCtx.fillText('ETILÓMETRO', 128, 46);
+    breathCtx.font = 'bold 54px monospace';
+    breathCtx.fillText(label, 128, 122);
+    breathCtx.font = 'bold 20px monospace';
+    breathCtx.fillText('mg/L AIRE', 128, 166);
+    breathTex.needsUpdate = true;
+  };
+  setBreathDisplay('SOPLA!', '#f59e0b');
+
+  // 1. Nighttime Spanish Highway Asphalt + Scrolling Dashed Stripes
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    color: 0x1a202c,
+    roughness: 0.68,
+    metalness: 0.1,
+  });
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 28), asphaltMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0, -10);
+  root.add(road);
+
+  // Dark pine forest verge on left & right of highway
+  const vergeMat = new THREE.MeshStandardMaterial({ color: 0x0a1514, roughness: 0.95 });
+  const leftVerge = new THREE.Mesh(new THREE.PlaneGeometry(14, 28), vergeMat);
+  leftVerge.rotation.x = -Math.PI / 2;
+  leftVerge.position.set(-11, -0.02, -10);
+  root.add(leftVerge);
+
+  const rightVerge = new THREE.Mesh(new THREE.PlaneGeometry(14, 28), vergeMat);
+  rightVerge.rotation.x = -Math.PI / 2;
+  rightVerge.position.set(11, -0.02, -10);
+  root.add(rightVerge);
+
+  // Solid white shoulder lines
+  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  const leftShoulder = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 28), stripeMat);
+  leftShoulder.rotation.x = -Math.PI / 2;
+  leftShoulder.position.set(-3.3, 0.012, -10);
+  root.add(leftShoulder);
+  const rightShoulder = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 28), stripeMat);
+  rightShoulder.rotation.x = -Math.PI / 2;
+  rightShoulder.position.set(3.3, 0.012, -10);
+  root.add(rightShoulder);
+
+  // Animated dashed center highway lines
+  const roadDashes: THREE.Mesh[] = [];
+  const dashGeo = new THREE.PlaneGeometry(0.16, 1.35);
+  for (let i = 0; i < 8; i++) {
+    const dash = new THREE.Mesh(dashGeo, stripeMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(0, 0.015, 2 - i * 2.8);
+    root.add(dash);
+    roadDashes.push(dash);
+  }
+
+  // Multi-tier Spanish roadside pine trees + reflective kilometer bollards
+  const pineTreeMat = new THREE.MeshStandardMaterial({ color: 0x0e2c1e, roughness: 0.9 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2d1d14, roughness: 0.9 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+  const reflectorMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+  const treeCoords: [number, number][] = [
+    [-4.8, -3.8], [-5.4, -8.2], [-4.9, -12.6],
+    [4.9, -4.6], [5.5, -8.8], [5.0, -13.2],
+  ];
+  treeCoords.forEach(([tx, tz]) => {
+    const tree = new THREE.Group();
+    tree.position.set(tx, 0, tz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 7), trunkMat);
+    trunk.position.y = 0.35;
+    tree.add(trunk);
+    const lower = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.5, 7), pineTreeMat);
+    lower.position.y = 1.25;
+    tree.add(lower);
+    const upper = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.35, 7), pineTreeMat);
+    upper.position.y = 2.15;
+    tree.add(upper);
+    root.add(tree);
+  });
+
+  // Reflective highway bollards along both shoulders
+  [-3.6, 3.6].forEach((bx) => {
+    [-2.5, -6.2, -10.0].forEach((bz) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.06), postMat);
+      post.position.set(bx, 0.31, bz);
+      root.add(post);
+      const ref = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.12, 0.07), reflectorMat);
+      ref.position.set(bx, 0.52, bz);
+      root.add(ref);
+    });
+  });
+
+  // Spanish "Curva Peligrosa" reflective road sign (shown during vuelta_casa)
+  const curveSignGroup = new THREE.Group();
+  curveSignGroup.position.set(2.85, 0, -5.2);
+  root.add(curveSignGroup);
+  const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.75, 8), postMat);
+  signPole.position.y = 0.88;
+  curveSignGroup.add(signPole);
+  const triBorder = new THREE.Mesh(
+    new THREE.ConeGeometry(0.55, 0.04, 3),
+    new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
+  );
+  triBorder.rotation.x = Math.PI / 2;
+  triBorder.position.set(0, 1.68, 0.03);
+  curveSignGroup.add(triBorder);
+  const triInner = new THREE.Mesh(
+    new THREE.ConeGeometry(0.41, 0.05, 3),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+  );
+  triInner.rotation.x = Math.PI / 2;
+  triInner.position.set(0, 1.66, 0.045);
+  curveSignGroup.add(triInner);
+
+  // Soft warm twin car headlight cones on wet asphalt
+  const beamTex = makeSoftBeamTex();
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: beamTex,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const leftBeam = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 9.2), beamMat);
+  leftBeam.rotation.x = -Math.PI / 2;
+  leftBeam.position.set(-0.92, 0.02, -3.5);
+  root.add(leftBeam);
+  const rightBeam = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 9.2), beamMat);
+  rightBeam.rotation.x = -Math.PI / 2;
+  rightBeam.position.set(0.92, 0.02, -3.5);
+  root.add(rightBeam);
+
+  // 2. Guardia Civil Patrol Car (white & Guardia Civil green + angled windshield + GUARDIA CIVIL decals + blue beacons!)
+  const patrolCarGroup = new THREE.Group();
+  patrolCarGroup.position.set(1.22, 0, -4.35);
+  patrolCarGroup.rotation.y = -0.52;
+  root.add(patrolCarGroup);
+
+  const carWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.25, metalness: 0.15 });
+  const gcGreenMat = new THREE.MeshStandardMaterial({ color: 0x0c4a26, roughness: 0.32, metalness: 0.18 });
+  const hiVisMat = new THREE.MeshStandardMaterial({ color: 0xd9f932, roughness: 0.4, emissive: 0x3b4806, emissiveIntensity: 0.35 });
+  const glassDarkMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.1, metalness: 0.78 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.85 });
+  const guardiaDecalMat = new THREE.MeshStandardMaterial({ map: makeGuardiaDecalTex(), roughness: 0.32 });
+
+  // Lower Guardia Civil green hull + upper crisp white body
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.38, 3.24), gcGreenMat);
+  lowerBody.position.y = 0.44;
+  patrolCarGroup.add(lowerBody);
+
+  const upperBody = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.24, 3.18), carWhiteMat);
+  upperBody.position.y = 0.74;
+  patrolCarGroup.add(upperBody);
+
+  // Yellow reflective side safety stripe
+  const sideStripe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.075, 2.9), hiVisMat);
+  sideStripe.position.y = 0.61;
+  patrolCarGroup.add(sideStripe);
+
+  // "GUARDIA CIVIL" side decals + hood emblem plate
+  const sideDecalL = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.34), guardiaDecalMat);
+  sideDecalL.rotation.y = -Math.PI / 2;
+  sideDecalL.position.set(-0.805, 0.46, 0.0);
+  patrolCarGroup.add(sideDecalL);
+  const sideDecalR = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.34), guardiaDecalMat);
+  sideDecalR.rotation.y = Math.PI / 2;
+  sideDecalR.position.set(0.805, 0.46, 0.0);
+  patrolCarGroup.add(sideDecalR);
+  const hoodDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.32), guardiaDecalMat);
+  hoodDecal.rotation.x = -Math.PI / 2;
+  hoodDecal.position.set(0, 0.865, 1.05);
+  patrolCarGroup.add(hoodDecal);
+
+  // Cabin greenhouse with REAL dark-tinted front, rear & side windows!
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.5, 1.66), carWhiteMat);
+  cabin.position.set(0, 1.09, -0.14);
+  patrolCarGroup.add(cabin);
+
+  const sideWindows = new THREE.Mesh(new THREE.BoxGeometry(1.39, 0.34, 1.38), glassDarkMat);
+  sideWindows.position.set(0, 1.09, -0.14);
+  patrolCarGroup.add(sideWindows);
+
+  const frontWindshield = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.38), glassDarkMat);
+  frontWindshield.position.set(0, 1.09, 0.705);
+  frontWindshield.rotation.x = -0.18;
+  patrolCarGroup.add(frontWindshield);
+
+  // Front radiator grille + Spanish patrol license plate
+  const grille = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.16, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 }),
+  );
+  grille.position.set(0, 0.56, 1.63);
+  patrolCarGroup.add(grille);
+
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.11, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+  );
+  plate.position.set(0, 0.36, 1.64);
+  patrolCarGroup.add(plate);
+
+  // Wheels with silver hubcaps
+  const wheelGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.19, 16);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.21, 12);
+  hubGeo.rotateZ(Math.PI / 2);
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.7 });
+  const wheelCoords: [number, number][] = [
+    [-0.78, 1.02], [0.78, 1.02],
+    [-0.78, -1.02], [0.78, -1.02],
+  ];
+  wheelCoords.forEach(([wx, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, tireMat);
+    w.position.set(wx, 0.27, wz);
+    patrolCarGroup.add(w);
+    const hub = new THREE.Mesh(hubGeo, hubMat);
+    hub.position.set(wx, 0.27, wz);
+    patrolCarGroup.add(hub);
+  });
+
+  // Glowing front headlights + warm halo glow
+  const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6 });
+  const warmGlowMat = new THREE.MeshBasicMaterial({
+    map: makeGlowSpriteTex('255, 240, 180'),
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  [-0.54, 0.54].forEach((hx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.06), hlMat);
+    hl.position.set(hx, 0.62, 1.62);
+    patrolCarGroup.add(hl);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), warmGlowMat);
+    halo.position.set(hx, 0.62, 1.67);
+    patrolCarGroup.add(halo);
+  });
+
+  // Police Roof Lightbar with alternating flashing BLUE beacons + glowing halos!
+  const barBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.98, 0.06, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.4, metalness: 0.6 }),
+  );
+  barBase.position.set(0, 1.37, -0.05);
+  patrolCarGroup.add(barBase);
+
+  const sirenBlueL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 0.13, 0.22),
+    new THREE.MeshBasicMaterial({ color: 0x3b82f6 }),
+  );
+  sirenBlueL.position.set(-0.27, 1.44, -0.05);
+  patrolCarGroup.add(sirenBlueL);
+
+  const sirenBlueR = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 0.13, 0.22),
+    new THREE.MeshBasicMaterial({ color: 0x60a5fa }),
+  );
+  sirenBlueR.position.set(0.27, 1.44, -0.05);
+  patrolCarGroup.add(sirenBlueR);
+
+  const blueHaloTex = makeGlowSpriteTex('59, 130, 246');
+  const sirenHaloL = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.25, 1.25),
+    new THREE.MeshBasicMaterial({
+      map: blueHaloTex,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  sirenHaloL.position.set(-0.27, 1.48, 0.1);
+  patrolCarGroup.add(sirenHaloL);
+
+  const sirenHaloR = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.25, 1.25),
+    new THREE.MeshBasicMaterial({
+      map: blueHaloTex,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  sirenHaloR.position.set(0.27, 1.48, 0.1);
+  patrolCarGroup.add(sirenHaloR);
+
+  // 3. Orange & White Reflective Traffic Cones (spaced cleanly ahead of patrol car with zero clipping!)
+  const conesGroup = new THREE.Group();
+  root.add(conesGroup);
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+  const conePositions: [number, number][] = [
+    [-1.65, -2.25],
+    [-0.45, -2.55],
+    [0.52, -2.18],
+  ];
+  conePositions.forEach(([cx, cz]) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, 0, cz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.32), coneMat);
+    base.position.y = 0.02;
+    cg.add(base);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.46, 12), coneMat);
+    body.position.y = 0.25;
+    cg.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 0.11, 12), stripeMat);
+    band.position.y = 0.27;
+    cg.add(band);
+    conesGroup.add(cg);
+  });
+
+  // 4. 3D Agente de la Guardia Civil (dark green uniform + hi-vis vest + glossy Tricornio + wand & dynamic LCD breathalyzer!)
+  const officerGroup = new THREE.Group();
+  officerGroup.position.set(-0.88, -0.02, -1.82);
+  officerGroup.rotation.y = 0.32;
+  officerGroup.scale.setScalar(0.84);
+  root.add(officerGroup);
+
+  const officerSkinMat = new THREE.MeshStandardMaterial({ color: 0xe6ba95, roughness: 0.62 });
+  const darkHatMat = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.16, metalness: 0.42 });
+  const silverBandMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  const goldBadgeMat = new THREE.MeshStandardMaterial({ color: 0xf0c75e, roughness: 0.2, metalness: 0.9 });
+
+  // Uniform trousers + black utility belt + gold buckle
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.72, 14), gcGreenMat);
+  legs.position.y = 0.36;
+  officerGroup.add(legs);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.075, 16), darkHatMat);
+  belt.position.y = 0.72;
+  belt.scale.set(1.14, 1, 0.78);
+  officerGroup.add(belt);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.04), goldBadgeMat);
+  buckle.position.set(0, 0.72, 0.22);
+  officerGroup.add(buckle);
+
+  // High-visibility neon-yellow Guardia Civil traffic vest + rounded shoulders
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.265, 0.54, 18), hiVisMat);
+  vest.position.y = 1.0;
+  vest.scale.set(1.16, 1, 0.78);
+  officerGroup.add(vest);
+
+  const oShoulders = new THREE.Mesh(
+    new THREE.SphereGeometry(0.285, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    gcGreenMat,
+  );
+  oShoulders.position.y = 1.25;
+  oShoulders.scale.set(1.18, 0.45, 0.78);
+  officerGroup.add(oShoulders);
+
+  // Left arm resting authoritatively on utility belt
+  const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.44, 10), gcGreenMat);
+  leftSleeve.position.set(-0.34, 1.0, 0.02);
+  leftSleeve.rotation.z = -0.22;
+  officerGroup.add(leftSleeve);
+  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), officerSkinMat);
+  leftHand.position.set(-0.29, 0.78, 0.06);
+  officerGroup.add(leftHand);
+
+  // Twin horizontal silver reflective vest bands
+  const vestBand1 = new THREE.Mesh(new THREE.CylinderGeometry(0.286, 0.282, 0.055, 18), silverBandMat);
+  vestBand1.position.y = 0.9;
+  vestBand1.scale.set(1.16, 1, 0.78);
+  officerGroup.add(vestBand1);
+  const vestBand2 = new THREE.Mesh(new THREE.CylinderGeometry(0.286, 0.282, 0.055, 18), silverBandMat);
+  vestBand2.position.y = 1.08;
+  vestBand2.scale.set(1.16, 1, 0.78);
+  officerGroup.add(vestBand2);
+
+  // Officer Head + Iconic Black Tricornio Hat
+  const officerHead = new THREE.Group();
+  officerHead.position.set(0, 1.54, 0.02);
+  officerGroup.add(officerHead);
+
+  const oNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.14, 12), officerSkinMat);
+  oNeck.position.y = -0.14;
+  officerHead.add(oNeck);
+
+  const oHeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 14), officerSkinMat);
+  oHeadMesh.scale.set(0.92, 1.04, 0.95);
+  officerHead.add(oHeadMesh);
+
+  // Serious eyes + brows + classic mustache
+  const oEyeGeo = new THREE.SphereGeometry(0.021, 8, 8);
+  const oEyeL = new THREE.Mesh(oEyeGeo, darkHatMat);
+  oEyeL.position.set(-0.07, 0.03, 0.19);
+  officerHead.add(oEyeL);
+  const oEyeR = new THREE.Mesh(oEyeGeo, darkHatMat);
+  oEyeR.position.set(0.07, 0.03, 0.19);
+  officerHead.add(oEyeR);
+
+  const oBrowMat = new THREE.MeshStandardMaterial({ color: 0x2c2019, roughness: 0.8 });
+  const oBrowL = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.018, 0.02), oBrowMat);
+  oBrowL.position.set(-0.07, 0.085, 0.192);
+  oBrowL.rotation.z = -0.14;
+  officerHead.add(oBrowL);
+  const oBrowR = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.018, 0.02), oBrowMat);
+  oBrowR.position.set(0.07, 0.085, 0.192);
+  oBrowR.rotation.z = 0.14;
+  officerHead.add(oBrowR);
+
+  const oStache = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.032), oBrowMat);
+  oStache.position.set(0, -0.055, 0.195);
+  officerHead.add(oStache);
+
+  // Iconic Glossy Black Tricornio Hat silhouette
+  const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.13, 16), darkHatMat);
+  hatCrown.position.set(0, 0.17, 0);
+  officerHead.add(hatCrown);
+
+  const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.11, 0.34), darkHatMat);
+  hatBrim.position.set(0, 0.21, -0.04);
+  officerHead.add(hatBrim);
+
+  const hatFrontWing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.06), darkHatMat);
+  hatFrontWing.position.set(0, 0.21, 0.17);
+  hatFrontWing.rotation.x = -0.18;
+  officerHead.add(hatFrontWing);
+
+  const hatEmblem = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), goldBadgeMat);
+  hatEmblem.position.set(0, 0.22, 0.205);
+  officerHead.add(hatEmblem);
+
+  // Animated Right Arm holding Traffic Wand OR Large Digital LCD Breathalyzer!
+  const officerArm = new THREE.Group();
+  officerArm.position.set(0.32, 1.18, 0.06);
+  officerGroup.add(officerArm);
+
+  const oSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.42, 12), gcGreenMat);
+  oSleeve.rotation.x = Math.PI * 0.44;
+  oSleeve.position.set(0, -0.02, 0.2);
+  officerArm.add(oSleeve);
+
+  const oHand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 10), officerSkinMat);
+  oHand.position.set(0, -0.02, 0.42);
+  officerArm.add(oHand);
+
+  // Glowing Red Illuminated Traffic Stop Wand (for guardia_civil)
+  const trafficWand = new THREE.Group();
+  trafficWand.position.set(0, 0.02, 0.46);
+  officerArm.add(trafficWand);
+
+  const wandHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.15, 10), darkHatMat);
+  wandHandle.position.y = 0.04;
+  trafficWand.add(wandHandle);
+
+  const wandGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.034, 0.034, 0.3, 12),
+    new THREE.MeshBasicMaterial({ color: 0xff2a3c }),
+  );
+  wandGlow.position.y = 0.26;
+  trafficWand.add(wandGlow);
+
+  // Large 3D Digital Etilómetro / Breathalyzer with readable LCD screen (for alcoholemia!)
+  const breathalyzerGroup = new THREE.Group();
+  breathalyzerGroup.position.set(0.08, 0.06, 0.56);
+  breathalyzerGroup.rotation.y = -0.35;
+  breathalyzerGroup.scale.setScalar(1.65);
+  breathalyzerGroup.visible = false;
+  officerArm.add(breathalyzerGroup);
+
+  const meterBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.28, 0.09),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.4 }),
+  );
+  breathalyzerGroup.add(meterBody);
+
+  const breathScreenMat = new THREE.MeshBasicMaterial({ map: breathTex });
+  const meterScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.12), breathScreenMat);
+  meterScreen.position.set(0, 0.045, 0.048);
+  breathalyzerGroup.add(meterScreen);
+
+  // Green/yellow tactile buttons beneath LCD
+  const btnDot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+  );
+  btnDot.rotation.x = Math.PI / 2;
+  btnDot.position.set(0, -0.065, 0.048);
+  breathalyzerGroup.add(btnDot);
+
+  // White plastic blow mouthpiece tube pointing straight toward driver!
+  const mouthpiece = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.022, 0.24, 12),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28 }),
+  );
+  mouthpiece.rotation.x = Math.PI / 2;
+  mouthpiece.position.set(0, 0.11, 0.14);
+  breathalyzerGroup.add(mouthpiece);
+
+  // 5. Foreground Car Cabin Interior (Dashboard + Speedometer + Steering Wheel + Grandma's Croquetas Tupper!)
+  const cabinGroup = new THREE.Group();
+  cabinGroup.position.set(0, 0.26, 1.16);
+  root.add(cabinGroup);
+
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.72, metalness: 0.12 });
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.56, 0.68), dashMat);
+  dash.position.set(0, 0.44, 0);
+  cabinGroup.add(dash);
+
+  // Hood cowling & illuminated speedometer / RPM cluster
+  const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.26), dashMat);
+  clusterHood.position.set(-0.46, 0.78, 0.14);
+  cabinGroup.add(clusterHood);
+
+  const dialGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.58, 0.18),
+    new THREE.MeshBasicMaterial({ map: makeDashGaugesTex() }),
+  );
+  dialGlow.position.set(-0.46, 0.78, 0.28);
+  cabinGroup.add(dialGlow);
+
+  // Left & Right windshield A-pillars framing the driver POV
+  const pillarGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
+  const leftPillar = new THREE.Mesh(pillarGeo, dashMat);
+  leftPillar.position.set(-1.32, 1.34, 0.04);
+  leftPillar.rotation.z = -0.14;
+  cabinGroup.add(leftPillar);
+  const rightPillar = new THREE.Mesh(pillarGeo, dashMat);
+  rightPillar.position.set(1.32, 1.34, 0.04);
+  rightPillar.rotation.z = 0.14;
+  cabinGroup.add(rightPillar);
+
+  // Animated 3D Steering Wheel (framed cleanly in bottom-left)
+  const steeringWheel = new THREE.Group();
+  steeringWheel.position.set(-0.46, 0.78, 0.4);
+  steeringWheel.rotation.x = -0.18;
+  cabinGroup.add(steeringWheel);
+
+  const wheelRim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.034, 12, 28),
+    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.5 }),
+  );
+  steeringWheel.add(wheelRim);
+
+  const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.048, 16), dashMat);
+  wheelHub.rotation.x = Math.PI / 2;
+  steeringWheel.add(wheelHub);
+
+  const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.038, 0.025), dashMat);
+  steeringWheel.add(spokeH);
+  const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.25, 0.025), dashMat);
+  spokeV.position.y = -0.13;
+  steeringWheel.add(spokeV);
+
+  // Grandma's Clear Tupperware FILLED with Golden Croquetas perched on right dashboard!
+  const tupperGroup = new THREE.Group();
+  tupperGroup.position.set(0.58, 0.72, 0.02);
+  cabinGroup.add(tupperGroup);
+
+  const tupperBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.13, 0.26),
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.55,
+    }),
+  );
+  tupperBox.position.y = 0.065;
+  tupperGroup.add(tupperBox);
+
+  // Six golden-brown crispy Grandma croquetas visible inside the tupperware!
+  const croquetaMat = new THREE.MeshStandardMaterial({ color: 0xc97b2c, roughness: 0.78 });
+  const croqGeo = new THREE.CapsuleGeometry(0.032, 0.055, 6, 10);
+  croqGeo.rotateZ(Math.PI / 2);
+  const croqOffsets: [number, number, number][] = [
+    [-0.08, 0.06, -0.05], [0.04, 0.06, -0.05],
+    [-0.06, 0.06, 0.05], [0.06, 0.06, 0.05],
+    [-0.02, 0.11, 0.0], [0.09, 0.1, 0.01],
+  ];
+  croqOffsets.forEach(([cx, cy, cz], idx) => {
+    const cr = new THREE.Mesh(croqGeo, croquetaMat);
+    cr.position.set(cx, cy, cz);
+    cr.rotation.y = (idx % 3) * 0.45 - 0.3;
+    tupperGroup.add(cr);
+  });
+
+  // Slightly ajar red tupperware rim lid so you can see the croquetas peeking out!
+  const tupperLid = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.024, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0xc81e32, roughness: 0.35 }),
+  );
+  tupperLid.position.set(0.02, 0.145, -0.04);
+  tupperLid.rotation.z = -0.14;
+  tupperLid.rotation.x = -0.1;
+  tupperGroup.add(tupperLid);
+
+  // Swaying festive pine-tree car air freshener hanging on upper-right windshield (clear of top HUD card!)
+  const airFreshener = new THREE.Group();
+  airFreshener.position.set(0.84, 1.66, 0.12);
+  cabinGroup.add(airFreshener);
+
+  const stringLine = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6), stripeMat);
+  stringLine.position.y = -0.08;
+  airFreshener.add(stringLine);
+
+  const pineIcon = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.17, 4),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 }),
+  );
+  pineIcon.position.y = -0.23;
+  airFreshener.add(pineIcon);
+
+  return {
+    root,
+    roadDashes,
+    curveSignGroup,
+    steeringWheel,
+    tupperGroup,
+    airFreshener,
+    patrolCarGroup,
+    sirenBlueL,
+    sirenBlueR,
+    sirenHaloL,
+    sirenHaloR,
+    conesGroup,
+    officerGroup,
+    officerHead,
+    officerArm,
+    trafficWand,
+    breathalyzerGroup,
+    breathScreenMat,
+    setBreathDisplay,
+  };
 }

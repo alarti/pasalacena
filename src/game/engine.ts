@@ -2,6 +2,7 @@ import {
   ALL_SCENARIO_IDS,
   GRANDMA_WINE_QUIPS,
   OPENING_SCENARIO_ORDER,
+  ROAD_TRIP_SEQUENCE,
   SCENARIOS,
   getSpeedTierConfig,
   getSurvivalRank,
@@ -64,6 +65,7 @@ export class SobremesaEngine {
 
   private currentScenario: ScenarioDefinition | null = null;
   private lastScenarioId: ScenarioId | null = null;
+  private roadTripQueueIndex = 0;
   private roundDuration = 4.8;
   private timeRemaining = 4.8;
   private phaseTimer = 0;
@@ -98,7 +100,7 @@ export class SobremesaEngine {
     return this.phase;
   }
 
-  public startNewRun(): PhysicsTrigger[] {
+  public startNewRun(forcedFirstScenario?: ScenarioId): PhysicsTrigger[] {
     this.phase = 'playing';
     this.roundNumber = 0;
     this.roundsCleared = 0;
@@ -121,13 +123,14 @@ export class SobremesaEngine {
     this.tipsyShuffleTimer = 0;
 
     this.lastScenarioId = null;
+    this.roadTripQueueIndex = 0;
     this.summary = null;
     this.outcome = 'none';
     this.outcomeQuip = '';
     this.isHolding = false;
     this.pendingTriggers = [{ type: 'game-reset' }];
 
-    this.beginNextRound();
+    this.beginNextRound(forcedFirstScenario);
     return this.flushTriggers();
   }
 
@@ -358,6 +361,13 @@ export class SobremesaEngine {
       return SCENARIOS[OPENING_SCENARIO_ORDER[idx]];
     }
 
+    // Upon reaching Level 4 (Vuelta a Casa), guarantee the full Road Trip -> Guardia Civil -> Breathalyzer sequence!
+    if (this.speedTier >= 4 && this.roadTripQueueIndex < ROAD_TRIP_SEQUENCE.length) {
+      const roadId = ROAD_TRIP_SEQUENCE[this.roadTripQueueIndex];
+      this.roadTripQueueIndex += 1;
+      return SCENARIOS[roadId];
+    }
+
     // Unlock progressively harder/funnier scenarios by level tier
     const unlocked = ALL_SCENARIO_IDS.filter((id) => {
       const def = SCENARIOS[id];
@@ -395,8 +405,11 @@ export class SobremesaEngine {
     });
   }
 
-  private beginNextRound(): void {
-    const scenario = this.pickNextScenario();
+  private beginNextRound(forcedScenarioId?: ScenarioId): void {
+    const scenario =
+      forcedScenarioId && SCENARIOS[forcedScenarioId]
+        ? SCENARIOS[forcedScenarioId]
+        : this.pickNextScenario();
     this.roundNumber += 1;
     this.currentScenario = scenario;
     this.lastScenarioId = scenario.id;
@@ -411,13 +424,15 @@ export class SobremesaEngine {
     this.phaseTimer = Math.max(0.18, INTRO_DELAY / this.speedMultiplier);
 
     this.tapsDone = 0;
-    const extraTaps = this.speedTier >= 4 ? 2 : this.speedTier >= 2 ? 1 : 0;
-    this.tapsRequired = (scenario.requiredTaps ?? 5) + extraTaps;
+    const extraTaps = this.speedTier >= 5 ? 3 : this.speedTier >= 4 ? 2 : this.speedTier >= 2 ? 1 : 0;
+    // Breathalyzer gets hilariously harder for every wine cup Grandma poured you!
+    const winePenaltyTaps = scenario.id === 'alcoholemia' ? Math.min(4, this.wineCups) : 0;
+    this.tapsRequired = (scenario.requiredTaps ?? 5) + extraTaps + winePenaltyTaps;
 
     this.isHolding = false;
     this.holdAccumulated = 0;
     this.holdTargetSeconds = Math.max(
-      1.1,
+      1.05,
       scaledDuration * (scenario.holdTargetRatio ?? 0.56),
     );
     this.progress = 0;
@@ -465,7 +480,7 @@ export class SobremesaEngine {
       streak: this.streak,
     });
 
-    // Check difficulty level / tempo escalation
+    // Check difficulty level / tempo escalation (plus continuous endless speed ramp!)
     const nextTier = getSpeedTierConfig(this.roundsCleared);
     if (nextTier.tier > this.speedTier) {
       this.speedTier = nextTier.tier;
@@ -479,6 +494,9 @@ export class SobremesaEngine {
         label: nextTier.banner,
         levelName: nextTier.levelName,
       });
+    } else if (this.roundsCleared >= 14) {
+      // Keep increasing pressure even beyond Level 5!
+      this.speedMultiplier = Math.min(2.35, Number((this.speedMultiplier + 0.045).toFixed(3)));
     }
 
     // Grandma refills your wine every `wineInterval` cleared rounds!

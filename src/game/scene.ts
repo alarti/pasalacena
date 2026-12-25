@@ -12,6 +12,8 @@ import {
   buildGuestCharacterMesh,
   buildPolvoronMesh,
   buildPorcelainPlatterMesh,
+  buildRoadTripVignette,
+  buildSurpriseVisitVignette,
   buildTambourineMesh,
   buildTurronHalfMesh,
   buildWineBottleMesh,
@@ -19,6 +21,8 @@ import {
   createContactShadow,
   type CandelabraRig,
   type GuestCharacterRig,
+  type RoadTripRig,
+  type SurpriseVisitRig,
   type WineGlassRig,
 } from './props';
 
@@ -88,6 +92,11 @@ export class SobremesaScene {
   private readonly tambourineProp: DynamicProp;
 
   private readonly guests: Record<'cunado' | 'abuela' | 'tio', GuestCharacterRig>;
+  private readonly surpriseVisit: SurpriseVisitRig;
+  private readonly partyDoorLight: THREE.PointLight;
+  private readonly roadTrip: RoadTripRig;
+  private readonly policeBlueLight: THREE.PointLight;
+  private readonly roadAmbientLight: THREE.PointLight;
   private readonly candelabra: CandelabraRig;
   private readonly candleLight: THREE.PointLight;
 
@@ -124,6 +133,12 @@ export class SobremesaScene {
   private playerFillLevel = 0.78;
   private tambourineBeatTimer = 0;
   private wineSpillDropletTimer = 0;
+  private wifeLungeProgress = 0.25;
+  private surpriseVisitOutcome: 'active' | 'win' | 'fail' | 'idle' = 'idle';
+  private wifeSparkTimer = 0;
+  private roadOutcome: 'active' | 'win' | 'fail' | 'idle' = 'idle';
+  private roadSteerTarget = 0;
+  private breathProgress = 0;
 
   private frameId = 0;
   private disposed = false;
@@ -292,6 +307,26 @@ export class SobremesaScene {
       tio: buildGuestCharacterMesh('tio', new THREE.Vector3(1.62, -0.35, -1.78), -0.36),
     };
     this.scene.add(this.guests.cunado.group, this.guests.abuela.group, this.guests.tio.group);
+
+    // Surprise Visit 3D Vignette: Doorway, La Novia del Sobrino, El Sobrino, & Tu Mujer
+    this.surpriseVisit = buildSurpriseVisitVignette(this.textures);
+    this.scene.add(this.surpriseVisit.root);
+
+    this.partyDoorLight = new THREE.PointLight(0xff3b9a, 0, 5.5, 1.5);
+    this.partyDoorLight.position.set(2.35, 1.45, -1.0);
+    this.scene.add(this.partyDoorLight);
+
+    // Night Highway + Guardia Civil Checkpoint 3D Vignette (elevated at Y=14 for instant zero-collision scene swap!)
+    this.roadTrip = buildRoadTripVignette();
+    this.scene.add(this.roadTrip.root);
+
+    this.policeBlueLight = new THREE.PointLight(0x2563eb, 0, 12, 1.4);
+    this.policeBlueLight.position.set(1.2, 16.0, -2.5);
+    this.scene.add(this.policeBlueLight);
+
+    this.roadAmbientLight = new THREE.PointLight(0xdbeafe, 0, 14, 1.3);
+    this.roadAmbientLight.position.set(-0.6, 16.4, 0.8);
+    this.scene.add(this.roadAmbientLight);
 
     // Dynamic Physics Props
     // 1. Your Wine Glass (front center-right)
@@ -624,6 +659,21 @@ export class SobremesaScene {
     this.polvoronConsumedCount = 0;
     this.tipsyTimer = 0;
     this.grandmaPourTimer = 0;
+    this.wifeLungeProgress = 0.25;
+    this.surpriseVisitOutcome = 'idle';
+    this.surpriseVisit.girlfriendGroup.visible = false;
+    this.surpriseVisit.nephewGroup.visible = false;
+    this.surpriseVisit.wifeGroup.visible = false;
+    this.surpriseVisit.doorPivot.rotation.y = 0;
+    this.partyDoorLight.intensity = 0;
+    this.roadOutcome = 'idle';
+    this.roadSteerTarget = 0;
+    this.breathProgress = 0;
+    this.roadTrip.root.visible = false;
+    this.policeBlueLight.intensity = 0;
+    this.roadAmbientLight.intensity = 0;
+    (this.scene.background as THREE.Color).setHex(0x1c0d10);
+    (this.scene.fog as THREE.FogExp2).color.setHex(0x1c0d10);
   }
 
   private restoreKeyProp(prop: DynamicProp): void {
@@ -674,6 +724,69 @@ export class SobremesaScene {
     } else if (scenarioId === 'villancico') {
       this.restoreKeyProp(this.tambourineProp);
       this.tambourineBeatTimer = 0;
+    } else if (scenarioId === 'novia_sobrino') {
+      this.surpriseVisitOutcome = 'active';
+      this.wifeLungeProgress = 0.28;
+      this.wifeSparkTimer = 0;
+      this.surpriseVisit.girlfriendGroup.visible = true;
+      this.surpriseVisit.nephewGroup.visible = true;
+      this.surpriseVisit.wifeGroup.visible = true;
+      // Cleanly behind the dining table (z <= -1.52) so ZERO plates/bottles clip through characters!
+      this.surpriseVisit.girlfriendGroup.position.set(2.15, -0.02, -1.65);
+      this.surpriseVisit.nephewGroup.position.set(1.12, -0.08, -1.86);
+      this.surpriseVisit.wifeGroup.position.set(-0.45, -0.02, -1.52);
+      // Burst of party confetti sparkles as the girlfriend bursts through the doorway!
+      this.spawnBurst(new THREE.Vector3(2.35, 1.05, -1.75), 18, 0xf472b6, 2.2, 3.8);
+      this.trauma = Math.min(1, this.trauma + 0.25);
+    } else if (
+      scenarioId === 'vuelta_casa' ||
+      scenarioId === 'guardia_civil' ||
+      scenarioId === 'alcoholemia'
+    ) {
+      this.roadOutcome = 'active';
+      this.roadSteerTarget = scenarioId === 'vuelta_casa' ? -0.52 : 0;
+      this.breathProgress = 0;
+      this.roadTrip.root.visible = true;
+      this.roadTrip.tupperGroup.position.set(0.58, 0.72, 0.02);
+      this.roadTrip.tupperGroup.rotation.set(0, 0, 0);
+      this.roadTrip.curveSignGroup.visible = scenarioId === 'vuelta_casa';
+      this.roadTrip.patrolCarGroup.visible = scenarioId !== 'vuelta_casa';
+      this.roadTrip.conesGroup.visible = scenarioId !== 'vuelta_casa';
+      this.roadTrip.officerGroup.visible = scenarioId !== 'vuelta_casa';
+      this.roadTrip.trafficWand.visible = scenarioId === 'guardia_civil';
+      this.roadTrip.breathalyzerGroup.visible = scenarioId === 'alcoholemia';
+      this.roadTrip.officerGroup.position.set(
+        scenarioId === 'alcoholemia' ? -0.52 : -0.88,
+        scenarioId === 'alcoholemia' ? -0.08 : -0.02,
+        scenarioId === 'alcoholemia' ? -0.68 : -1.85,
+      );
+      this.roadTrip.setBreathDisplay('SOPLA!', '#f59e0b');
+      this.roadAmbientLight.intensity = 2.8;
+      (this.scene.background as THREE.Color).setHex(0x08101c);
+      (this.scene.fog as THREE.FogExp2).color.setHex(0x08101c);
+      // Snap camera immediately to driver POV with sky band clear for top HUD card
+      this.camera.position.set(0, 15.26, 2.52);
+      this.camCurrentLook.set(0, 15.16, -2.2);
+    }
+
+    if (scenarioId !== 'novia_sobrino') {
+      this.surpriseVisitOutcome = 'idle';
+    }
+    if (
+      scenarioId !== 'vuelta_casa' &&
+      scenarioId !== 'guardia_civil' &&
+      scenarioId !== 'alcoholemia'
+    ) {
+      this.roadOutcome = 'idle';
+      this.roadTrip.root.visible = false;
+      this.policeBlueLight.intensity = 0;
+      this.roadAmbientLight.intensity = 0;
+      (this.scene.background as THREE.Color).setHex(0x1c0d10);
+      (this.scene.fog as THREE.FogExp2).color.setHex(0x1c0d10);
+      if (this.camera.position.y > 6) {
+        this.camera.position.copy(this.camBasePos);
+        this.camCurrentLook.copy(this.camBaseTarget);
+      }
     }
   }
 
@@ -709,6 +822,12 @@ export class SobremesaScene {
       this.tambourineProp.body.velocity.y = 0.9;
       this.spawnBurst(new THREE.Vector3(0.75, 0.18, 0.62), 10, 0x34d399, 2.0, 5.0);
       this.trauma = Math.min(1, this.trauma + 0.14);
+    } else if (scenarioId === 'alcoholemia') {
+      this.breathProgress = progress;
+      const reading = Math.max(0, (1 - progress) * 0.48).toFixed(2).replace('.', ',');
+      this.roadTrip.setBreathDisplay(reading, progress > 0.72 ? '#4ade80' : '#facc15');
+      this.spawnBurst(new THREE.Vector3(-0.18, 15.05, 0.35), 8, 0x93c5fd, 1.8, 2.5);
+      this.trauma = Math.min(1, this.trauma + 0.12);
     }
   }
 
@@ -744,6 +863,22 @@ export class SobremesaScene {
       this.spawnBurst(new THREE.Vector3(1.16, 0.35, 0.52), 20, 0xf7cb5c, 2.4, 4.0);
     } else if (scenarioId === 'whatsapp') {
       this.spawnBurst(new THREE.Vector3(0.75, 0.28, 0.62), 20, 0x34d399, 2.6, 4.5);
+    } else if (scenarioId === 'novia_sobrino') {
+      this.surpriseVisitOutcome = 'win';
+      this.wifeLungeProgress = 0.05;
+      this.spawnBurst(new THREE.Vector3(1.85, 0.72, -0.58), 24, 0xf472b6, 2.6, 3.5);
+      this.spawnBurst(new THREE.Vector3(0.25, 0.65, 0.1), 16, 0xf7d26a, 2.2, 4.0);
+    } else if (scenarioId === 'vuelta_casa') {
+      this.roadOutcome = 'win';
+      this.roadSteerTarget = 1.05;
+      this.spawnBurst(new THREE.Vector3(0.55, 14.9, 1.25), 18, 0xf7d26a, 2.2, 4.0);
+    } else if (scenarioId === 'guardia_civil') {
+      this.roadOutcome = 'win';
+      this.spawnBurst(new THREE.Vector3(-0.6, 15.2, -0.8), 20, 0x22c55e, 2.4, 3.8);
+    } else if (scenarioId === 'alcoholemia') {
+      this.roadOutcome = 'win';
+      this.roadTrip.setBreathDisplay('0,00 OK', '#22c55e');
+      this.spawnBurst(new THREE.Vector3(-0.18, 15.08, 0.35), 24, 0x22c55e, 2.6, 3.5);
     }
   }
 
@@ -772,6 +907,23 @@ export class SobremesaScene {
     } else if (scenarioId === 'cava') {
       this.corkProp.body.velocity.set(-2.5, 4.4, 2.8);
       this.spawnBurst(new THREE.Vector3(1.18, 0.9, -0.38), 28, 0xfff5d6, 3.2, 6.0);
+    } else if (scenarioId === 'novia_sobrino') {
+      this.surpriseVisitOutcome = 'fail';
+      this.wifeLungeProgress = 1.15;
+      // Blonde hair extensions & magenta party glitter flying over the Christmas roast!
+      this.spawnBurst(new THREE.Vector3(1.35, 0.82, -0.32), 26, 0xdca048, 3.1, 6.5);
+      this.spawnBurst(new THREE.Vector3(1.55, 0.78, -0.45), 18, 0xec4899, 2.8, 5.5);
+    } else if (
+      scenarioId === 'vuelta_casa' ||
+      scenarioId === 'guardia_civil' ||
+      scenarioId === 'alcoholemia'
+    ) {
+      this.roadOutcome = 'fail';
+      if (scenarioId === 'alcoholemia') {
+        this.roadTrip.setBreathDisplay('0,68 !!', '#ef4444');
+      }
+      this.spawnBurst(new THREE.Vector3(0, 15.05, 0.4), 24, 0xef4444, 2.8, 5.5);
+      this.spawnBurst(new THREE.Vector3(0.58, 14.98, 1.15), 16, 0xe8b86d, 2.6, 6.5);
     } else {
       this.spawnBurst(new THREE.Vector3(0, 0.45, 0.1), 22, 0xc81e32, 2.6, 7.0);
     }
@@ -981,6 +1133,193 @@ export class SobremesaScene {
         );
       }
     }
+
+    // Surprise Visit 3D Choreography (La Novia del Sobrino + El Sobrino + Tu Mujer)
+    const sv = this.surpriseVisit;
+    const isVisitScene =
+      this.gamePhase === 'playing' &&
+      (this.activeScenario === 'novia_sobrino' || this.surpriseVisitOutcome !== 'idle');
+
+    if (isVisitScene) {
+      // Swing wooden doorway wide open and pulse magenta party hallway glow
+      sv.doorPivot.rotation.y = THREE.MathUtils.damp(sv.doorPivot.rotation.y, 1.48, 7, dt);
+      const pulse = 2.6 + Math.sin(this.totalTime * 10) * 0.85;
+      this.partyDoorLight.intensity = THREE.MathUtils.damp(this.partyDoorLight.intensity, pulse, 8, dt);
+
+      if (this.surpriseVisitOutcome === 'active') {
+        if (this.scenarioHolding) {
+          // Player holds Tu Mujer back while she strains angrily!
+          this.wifeLungeProgress = THREE.MathUtils.damp(this.wifeLungeProgress, 0.12, 5.5, dt);
+        } else {
+          // Without holding, Tu Mujer lunges dangerously across the table toward the girlfriend's hair!
+          this.wifeLungeProgress = Math.min(0.95, this.wifeLungeProgress + dt * 0.48);
+          this.wifeSparkTimer -= dt;
+          if (this.wifeSparkTimer <= 0) {
+            this.wifeSparkTimer = 0.22;
+            this.spawnBurst(
+              new THREE.Vector3(sv.wifeGroup.position.x + 0.18, 0.78, sv.wifeGroup.position.z - 0.1),
+              4,
+              0xff4d6d,
+              1.4,
+              4.2,
+            );
+          }
+        }
+      }
+
+      // Position Tu Mujer cleanly behind the dining table (z ~ -1.52) lunging rightward toward La Novia!
+      const lunge = this.wifeLungeProgress;
+      const wifeTargetX = THREE.MathUtils.lerp(-0.48, 0.96, lunge);
+      const wifeTargetZ = THREE.MathUtils.lerp(-1.52, -1.56, lunge);
+      const strainShake = this.surpriseVisitOutcome === 'active'
+        ? Math.sin(this.totalTime * (this.scenarioHolding ? 26 : 19)) * (this.scenarioHolding ? 0.055 : 0.03)
+        : 0;
+      sv.wifeGroup.position.x = THREE.MathUtils.damp(sv.wifeGroup.position.x, wifeTargetX + strainShake, 10, dt);
+      sv.wifeGroup.position.z = THREE.MathUtils.damp(sv.wifeGroup.position.z, wifeTargetZ, 10, dt);
+      sv.wifeGroup.position.y = -0.02 + Math.abs(Math.sin(this.totalTime * 11)) * (this.surpriseVisitOutcome === 'win' ? 0.01 : 0.045);
+      // Lean forward angrily when lunging, lean back straining when player holds her!
+      const wifeLean = this.surpriseVisitOutcome === 'win'
+        ? -0.04
+        : this.scenarioHolding
+          ? -0.2
+          : 0.22 + lunge * 0.16;
+      sv.wifeGroup.rotation.z = THREE.MathUtils.damp(sv.wifeGroup.rotation.z, -wifeLean, 9, dt);
+      sv.wifeHead.rotation.y = Math.sin(this.totalTime * 14) * (this.surpriseVisitOutcome === 'win' ? 0.05 : 0.14);
+
+      // Grabbing hands reaching forward fiercely!
+      const armReach = this.surpriseVisitOutcome === 'win' ? 0.45 : -0.28 + Math.sin(this.totalTime * 22) * 0.25;
+      sv.wifeLeftArm.rotation.x = THREE.MathUtils.damp(sv.wifeLeftArm.rotation.x, armReach, 12, dt);
+      sv.wifeRightArm.rotation.x = THREE.MathUtils.damp(
+        sv.wifeRightArm.rotation.x,
+        this.surpriseVisitOutcome === 'win' ? 0.45 : -0.28 - Math.sin(this.totalTime * 22) * 0.25,
+        12,
+        dt,
+      );
+
+      // Position La Novia del Sobrino & El Sobrino clearly behind the right side of the table
+      const gfTargetX = this.surpriseVisitOutcome === 'win' ? 2.58 : 1.88;
+      const gfTargetZ = this.surpriseVisitOutcome === 'win' ? -1.95 : -1.62;
+      sv.girlfriendGroup.position.x = THREE.MathUtils.damp(sv.girlfriendGroup.position.x, gfTargetX, 6, dt);
+      sv.girlfriendGroup.position.z = THREE.MathUtils.damp(sv.girlfriendGroup.position.z, gfTargetZ, 6, dt);
+      sv.girlfriendGroup.position.y = -0.02 + Math.sin(this.totalTime * 5.2) * 0.02;
+      sv.girlfriendWaveArm.rotation.x = -0.82 + Math.sin(this.totalTime * 12) * 0.28;
+
+      // Flowing ponytail whips dramatically on fail or nervously as Tu Mujer gets close!
+      const hairWhipFreq = this.surpriseVisitOutcome === 'fail' ? 28 : 9 + lunge * 10;
+      const hairWhipAmp = this.surpriseVisitOutcome === 'fail' ? 0.65 : 0.14 + lunge * 0.24;
+      sv.girlfriendHair.rotation.z = Math.sin(this.totalTime * hairWhipFreq) * hairWhipAmp;
+      sv.girlfriendHair.rotation.x = this.surpriseVisitOutcome === 'fail' ? -0.45 : 0.05 + lunge * 0.15;
+
+      // El Sobrino sneaks nervously toward the party doorway!
+      const nephTargetX = this.surpriseVisitOutcome === 'win' ? 2.2 : 1.06;
+      const nephTargetZ = this.surpriseVisitOutcome === 'win' ? -2.02 : -1.86;
+      sv.nephewGroup.position.x = THREE.MathUtils.damp(sv.nephewGroup.position.x, nephTargetX, 6, dt);
+      sv.nephewGroup.position.z = THREE.MathUtils.damp(sv.nephewGroup.position.z, nephTargetZ, 6, dt);
+      sv.nephewGroup.position.y = -0.08 + Math.abs(Math.sin(this.totalTime * 7.5)) * 0.025;
+      // Glancing rapidly back and forth between Tu Mujer and his girlfriend
+      sv.nephewHead.rotation.y = Math.sin(this.totalTime * 6.5) * 0.42;
+    } else {
+      sv.doorPivot.rotation.y = THREE.MathUtils.damp(sv.doorPivot.rotation.y, 0, 6, dt);
+      this.partyDoorLight.intensity = THREE.MathUtils.damp(this.partyDoorLight.intensity, 0, 8, dt);
+      if (sv.doorPivot.rotation.y < 0.08) {
+        sv.girlfriendGroup.visible = false;
+        sv.nephewGroup.visible = false;
+        sv.wifeGroup.visible = false;
+      }
+    }
+
+    // Night Highway + Guardia Civil Checkpoint 3D Dynamics
+    const isRoadScene =
+      this.gamePhase === 'playing' &&
+      (this.activeScenario === 'vuelta_casa' ||
+        this.activeScenario === 'guardia_civil' ||
+        this.activeScenario === 'alcoholemia');
+
+    if (isRoadScene && this.roadTrip.root.visible) {
+      const rt = this.roadTrip;
+      const t = this.totalTime;
+
+      // Scroll dashed highway center lines fast during driving, brake smoothly during Guardia Civil stop
+      const roadSpeed =
+        this.activeScenario === 'vuelta_casa'
+          ? 14
+          : this.activeScenario === 'guardia_civil'
+            ? this.scenarioHolding
+              ? 1.5
+              : 6.5
+            : 0;
+      if (roadSpeed > 0) {
+        for (const dash of rt.roadDashes) {
+          dash.position.z += roadSpeed * dt;
+          if (dash.position.z > 3.2) {
+            dash.position.z -= 8 * 2.8;
+          }
+        }
+      }
+
+      // Swaying dashboard pine air freshener & steering wheel
+      rt.airFreshener.rotation.z = Math.sin(t * 4.2) * 0.24 - this.roadSteerTarget * 0.35;
+      const steerWobble =
+        this.activeScenario === 'vuelta_casa' ? Math.sin(t * 14) * 0.08 : Math.sin(t * 8) * 0.03;
+      rt.steeringWheel.rotation.z = THREE.MathUtils.damp(
+        rt.steeringWheel.rotation.z,
+        -this.roadSteerTarget + steerWobble,
+        9,
+        dt,
+      );
+
+      // Grandma's croquetas tupperware sliding across the dashboard on curves / flipping on fail!
+      if (this.activeScenario === 'vuelta_casa') {
+        const slideX = this.roadOutcome === 'fail' ? -0.05 : this.roadOutcome === 'win' ? 0.6 : 0.58 - this.scenarioElapsed * 0.13;
+        rt.tupperGroup.position.x = THREE.MathUtils.damp(rt.tupperGroup.position.x, slideX, 7, dt);
+        rt.tupperGroup.rotation.z = THREE.MathUtils.damp(
+          rt.tupperGroup.rotation.z,
+          this.roadOutcome === 'fail' ? 1.85 : 0.06 * Math.sin(t * 12),
+          8,
+          dt,
+        );
+      }
+
+      // Flashing alternating BLUE Guardia Civil patrol beacons + halo glow!
+      if (this.activeScenario === 'guardia_civil' || this.activeScenario === 'alcoholemia') {
+        const flashPhase = Math.floor(t * 7.5) % 2 === 0;
+        (rt.sirenBlueL.material as THREE.MeshBasicMaterial).color.setHex(
+          flashPhase ? 0x60a5fa : 0x0f1f44,
+        );
+        (rt.sirenBlueR.material as THREE.MeshBasicMaterial).color.setHex(
+          flashPhase ? 0x0f1f44 : 0x60a5fa,
+        );
+        (rt.sirenHaloL.material as THREE.MeshBasicMaterial).opacity = flashPhase ? 0.95 : 0.12;
+        (rt.sirenHaloR.material as THREE.MeshBasicMaterial).opacity = flashPhase ? 0.12 : 0.95;
+        this.policeBlueLight.intensity = flashPhase ? 5.6 : 2.6;
+        this.policeBlueLight.position.x = flashPhase ? 0.85 : 1.55;
+
+        // Officer positioning: waves red stop baton cleanly below top HUD, then approaches driver window with LCD breathalyzer!
+        const offTargetX = this.activeScenario === 'alcoholemia' ? -0.52 : -0.88;
+        const offTargetY = this.activeScenario === 'alcoholemia' ? -0.08 : -0.02;
+        const offTargetZ = this.activeScenario === 'alcoholemia' ? -0.68 : -1.85;
+        rt.officerGroup.position.x = THREE.MathUtils.damp(rt.officerGroup.position.x, offTargetX, 6, dt);
+        rt.officerGroup.position.y = THREE.MathUtils.damp(rt.officerGroup.position.y, offTargetY, 6, dt);
+        rt.officerGroup.position.z = THREE.MathUtils.damp(rt.officerGroup.position.z, offTargetZ, 6, dt);
+        rt.officerHead.rotation.y = Math.sin(t * 3.1) * 0.12;
+
+        if (this.activeScenario === 'guardia_civil') {
+          rt.officerArm.rotation.x = -0.45 + Math.sin(t * 9) * 0.28;
+          rt.officerArm.rotation.z = Math.sin(t * 9) * 0.22;
+        } else {
+          // Extending big digital LCD breathalyzer right toward driver!
+          rt.officerArm.rotation.x = THREE.MathUtils.damp(
+            rt.officerArm.rotation.x,
+            -0.22 + Math.sin(t * 18) * (this.breathProgress * 0.04),
+            10,
+            dt,
+          );
+          rt.officerArm.rotation.z = THREE.MathUtils.damp(rt.officerArm.rotation.z, -0.14, 8, dt);
+        }
+      } else {
+        this.policeBlueLight.intensity = 0;
+      }
+    }
   }
 
   private updateParticles(dt: number): void {
@@ -1052,6 +1391,7 @@ export class SobremesaScene {
     };
 
     const isPlaying = this.gamePhase === 'playing';
+    const isVisit = isPlaying && this.activeScenario === 'novia_sobrino';
     animateGuest(
       this.guests.cunado,
       isPlaying && (this.activeScenario === 'politica' || this.activeScenario === 'ia'),
@@ -1073,10 +1413,21 @@ export class SobremesaScene {
       isPlaying && this.activeScenario === 'cava',
       4.2,
     );
+    // Tuck Grandma & Uncle slightly back during the surprise girlfriend confrontation so they don't overlap!
+    if (isVisit) {
+      this.guests.abuela.group.position.z = THREE.MathUtils.damp(this.guests.abuela.group.position.z, -2.85, 6, dt);
+      this.guests.tio.group.position.z = THREE.MathUtils.damp(this.guests.tio.group.position.z, -2.85, 6, dt);
+    }
   }
 
   private updateCamera(dt: number): void {
     const t = this.totalTime;
+
+    const isRoadScene =
+      this.gamePhase !== 'title' &&
+      (this.activeScenario === 'vuelta_casa' ||
+        this.activeScenario === 'guardia_civil' ||
+        this.activeScenario === 'alcoholemia');
 
     if (this.gamePhase === 'title') {
       // Gentle cinematic candlelight showcase sway over the Christmas table
@@ -1086,11 +1437,35 @@ export class SobremesaScene {
         3.22 + Math.cos(t * 0.35) * 0.14,
       );
       this.camTargetLook.set(0, 0.38, -0.35);
+    } else if (isRoadScene) {
+      // Driver-seat POV looking out windshield onto foggy night highway & Guardia Civil checkpoint!
+      const roadBump =
+        this.activeScenario === 'vuelta_casa' ? Math.sin(t * 22) * 0.025 : 0;
+      const focusX =
+        this.activeScenario === 'alcoholemia'
+          ? -0.18
+          : this.activeScenario === 'guardia_civil'
+            ? -0.04
+            : 0;
+      const lookX =
+        this.activeScenario === 'alcoholemia'
+          ? -0.28
+          : this.activeScenario === 'guardia_civil'
+            ? 0.05
+            : 0;
+      this.camTargetPos.set(
+        focusX + this.pointerTiltX * 0.08,
+        15.26 + roadBump - this.pointerTiltY * 0.04,
+        2.52,
+      );
+      this.camTargetLook.set(lookX, 15.18, -2.2);
     } else {
       // Subtle focus framing toward the active table microgame!
       let fx = 0;
+      let fy = 0;
       let fz = 0;
       let lx = 0;
+      let ly = this.camBaseTarget.y;
       let lz = -0.3;
       if (this.activeScenario === 'politica') {
         fx = -0.38;
@@ -1119,13 +1494,20 @@ export class SobremesaScene {
         fx = 0.35;
         lx = 0.65;
         lz = 0.15;
+      } else if (this.activeScenario === 'novia_sobrino') {
+        fx = 0.42;
+        fy = -0.18;
+        fz = 0.15;
+        lx = 0.85;
+        ly = 0.62;
+        lz = -1.65;
       }
       this.camTargetPos.set(
         this.camBasePos.x + fx + this.pointerTiltX * 0.09,
-        this.camBasePos.y - this.pointerTiltY * 0.05,
+        this.camBasePos.y + fy - this.pointerTiltY * 0.05,
         this.camBasePos.z + fz,
       );
-      this.camTargetLook.set(this.camBaseTarget.x + lx * 0.65, this.camBaseTarget.y, lz);
+      this.camTargetLook.set(this.camBaseTarget.x + lx * 0.65, ly, lz);
     }
 
     const dampK = this.gamePhase === 'title' ? 3.2 : 5.5;

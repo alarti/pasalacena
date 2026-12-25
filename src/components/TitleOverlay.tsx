@@ -122,13 +122,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               </p>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2">
-              <a
-                href="./configurar-github.html"
-                className="w-full py-2.5 rounded-lg bg-[#34171e] hover:bg-[#461f29] text-[#f2d699] border border-[#deb660]/50 font-semibold text-sm text-center transition-colors"
-              >
-                Abrir guía de GitHub Actions y Pages
-              </a>
+            <div className="mt-5">
               <button
                 type="button"
                 onClick={() => setShowCredits(false)}
